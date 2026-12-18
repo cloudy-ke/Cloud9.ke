@@ -1,0 +1,75 @@
+{% extends 'store/info/base_info.html' %}
+
+{% block title %}Delivery & pickup | CLOUD9 KENYA{% endblock %}
+{% block eyebrow %}Delivery &amp; pickup{% endblock %}
+{% block heading %}Clear delivery, agreed before dispatch.{% endblock %}
+{% block intro %}We deliver around Nairobi and arrange pickup by request. Delivery cost and timing are confirmed on WhatsApp before your order leaves us — no surprises added at the end.{% endblock %}
+
+{% block info_content %}
+  <div class="info-card-grid two">
+    <div class="info-card">
+      <span aria-hidden="true">🛵</span>
+      <h3>Nairobi delivery</h3>
+      <p>We cover Nairobi and surrounding areas. Same-day delivery is sometimes possible when stock and rider availability allow; otherwise we agree the next suitable slot with you.</p>
+    </div>
+    <div class="info-card">
+      <span aria-hidden="true">🏬</span>
+      <h3>Pickup</h3>
+      <p>Prefer to collect? Ask on WhatsApp. We will share the pickup point and a collection window once the order is confirmed and packed.</p>
+    </div>
+  </div>
+
+  <div class="panel info-panel">
+    <h2>What happens after you send your order</h2>
+    <div class="table-wrap">
+      <table class="info-table">
+        <thead>
+          <tr><th>Step</th><th>What happens</th><th>Typical timing</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. Order received</strong></td>
+            <td>Your bag is saved and a WhatsApp message is prepared with the order details.</td>
+            <td>Immediately</td>
+          </tr>
+          <tr>
+            <td><strong>2. Confirmation</strong></td>
+            <td>We check stock, confirm the total and agree on delivery or pickup and payment.</td>
+            <td>During business hours</td>
+          </tr>
+          <tr>
+            <td><strong>3. Packing</strong></td>
+            <td>Your items are checked and packed plainly and discreetly.</td>
+            <td>After confirmation</td>
+          </tr>
+          <tr>
+            <td><strong>4. Handover</strong></td>
+            <td>Delivery is arranged, or we meet you for pickup at the agreed point.</td>
+            <td>Same day or next working day where possible</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel info-panel">
+    <h2>Delivery fees</h2>
+    <p>The delivery fee depends on your area and is confirmed on WhatsApp before dispatch. It is not charged automatically on this website, and no online payment is taken here.</p>
+    <p>If a delivery attempt fails because the address or phone number is wrong, we will contact you to rearrange. A second delivery may attract an extra rider fee.</p>
+  </div>
+
+  <div class="panel info-panel">
+    <h2>Outside Nairobi</h2>
+    <p>We can sometimes arrange a courier for other parts of Kenya. Ask on WhatsApp with your town and postcode before ordering so we can confirm whether it is possible and what it costs.</p>
+  </div>
+
+  <div class="notice">
+    <strong>Please check your details</strong>
+    <p>Make sure your phone number and delivery area are correct at checkout. We use them to confirm the order and arrange handover. Exact delivery windows are always agreed in writing on WhatsApp.</p>
+  </div>
+
+  <div class="actions">
+    <a class="button" href="{{ whatsapp_url }}" target="_blank" rel="noopener">Ask about delivery</a>
+    <a class="button secondary" href="{% url 'product_list' %}">Start shopping</a>
+  </div>
+{% endblock %}

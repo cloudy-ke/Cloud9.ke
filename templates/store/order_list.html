@@ -1,0 +1,35 @@
+{% extends 'store/base.html' %}
+
+{% block title %}Orders | CLOUD9 KENYA{% endblock %}
+
+{% block content %}
+  <div class="section-head"><h1>Your orders</h1></div>
+
+  {% if orders %}
+    <div class="panel table-wrap">
+      <table>
+        <thead>
+          <tr><th>Order</th><th>Date</th><th>Items</th><th>Status</th><th class="num">Total</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for order in orders %}
+            <tr>
+              <td>#{{ order.pk }}</td>
+              <td>{{ order.created_at|date:"M j, Y, P" }}</td>
+              <td>{{ order.item_count }}</td>
+              <td><span class="status {{ order.status }}">{{ order.get_status_display }}</span></td>
+              <td class="num">KES {{ order.total }}</td>
+              <td><a href="{% url 'order_detail' order.pk %}">View</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="panel">
+      <h2>No orders yet.</h2>
+      <p class="muted">When you place an order, it will appear here.</p>
+      <a class="button" href="{% url 'product_list' %}">Browse products</a>
+    </div>
+  {% endif %}
+{% endblock %}

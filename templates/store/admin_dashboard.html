@@ -1,0 +1,249 @@
+{% extends 'store/base.html' %}
+{% load static %}
+
+{% block title %}Control room | CLOUD9 KENYA{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'store/admin.css' %}?v=9">
+{% endblock %}
+
+{% block content %}
+<div class="admin-shell">
+  <aside class="admin-sidebar neu">
+    <div class="admin-brand">
+      <span class="admin-mark">☁️</span>
+      <div><strong>CLOUD9 KENYA</strong><small>CONTROL ROOM</small></div>
+    </div>
+
+    <nav class="admin-nav">
+      <a href="#overview" class="active">📊 <span>Overview</span></a>
+      <a href="#orders">🧾 <span>Orders</span></a>
+      <a href="#inventory">📦 <span>Inventory</span></a>
+      <a href="#deletions">🗑️ <span>Account deletions</span>{% if stats.deletion_requests %} <span class="nav-badge">{{ stats.deletion_requests }}</span>{% endif %}</a>
+      <a href="#alerts">🔔 <span>Alerts</span></a>
+      <a href="/admin/">⚙️ <span>Django admin</span></a>
+    </nav>
+
+    <div class="admin-user neu-inset">
+      <span class="admin-avatar">{{ request.user.username|slice:":1"|upper }}</span>
+      <div>
+        <strong>{{ request.user.username }}</strong>
+        <small>{% if request.user.is_superuser %}Superuser{% else %}Staff{% endif %}</small>
+      </div>
+    </div>
+  </aside>
+
+  <div class="admin-main">
+    <header class="admin-top">
+      <div>
+        <span class="eyebrow">Nairobi HQ · live view</span>
+        <h1>Control room</h1>
+        <p class="muted">A calm, clear view of orders, inventory and customers.</p>
+      </div>
+      <div class="admin-tools">
+        <input type="search" id="adminSearch" placeholder="Search orders or products…" aria-label="Search admin data">
+        <button type="button" class="button secondary small" id="refreshMetrics">↻ Refresh</button>
+        <a class="button small" href="/admin/" target="_blank" rel="noopener">Full admin ↗</a>
+      </div>
+    </header>
+
+    <div id="overview">
+      {% include 'store/partials/admin_metrics.html' %}
+    </div>
+
+    <section class="panel neu" id="orders">
+      <div class="section-head">
+        <div>
+          <h2>Orders</h2>
+          <p>Change status inline — no page reload.</p>
+        </div>
+        <div class="admin-actions">
+          <div class="filter-chips">
+            <button type="button" class="chip active" data-order-filter="all">All</button>
+            {% for value, label in statuses %}
+              <button type="button" class="chip" data-order-filter="{{ value }}">{{ label }}</button>
+            {% endfor %}
+          </div>
+          <button type="button" class="button secondary small" id="exportOrders">↓ CSV</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table id="ordersTable">
+          <thead>
+            <tr>
+              <th>Order</th>
+              <th>Customer</th>
+              <th>Placed</th>
+              <th class="num">Items</th>
+              <th class="num">Total</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for order in orders %}
+              <tr data-status="{{ order.status }}" data-search="{{ order.customer_name }} {{ order.user.username }} #{{ order.pk }}">
+                <td><strong>#{{ order.pk }}</strong></td>
+                <td>{{ order.customer_name }}<br><span class="muted">@{{ order.user.username }}</span></td>
+                <td>{{ order.created_at|date:"M j, P" }}</td>
+                <td class="num">{{ order.item_count }}</td>
+                <td class="num">KES {{ order.total|floatformat:0 }}</td>
+                <td>
+                  <select class="status-select {{ order.status }}" data-order-url="{% url 'update_order_status' order.pk %}" aria-label="Status for order {{ order.pk }}">
+                    {% for value, label in statuses %}
+                      <option value="{{ value }}" {% if order.status == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+                <td><a href="{% url 'order_detail' order.pk %}">View ↗</a></td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="7" class="muted">No orders yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="muted admin-count" id="orderCount">{{ orders|length }} shown</p>
+    </section>
+
+    <section class="panel neu" id="inventory">
+      <div class="section-head">
+        <div>
+          <h2>Inventory</h2>
+          <p>Adjust stock or hide a product instantly.</p>
+        </div>
+        <span class="status">{{ products|length }} products</span>
+      </div>
+
+      <div class="table-wrap">
+        <table id="productsTable">
+          <thead>
+            <tr>
+              <th></th>
+              <th>Product</th>
+              <th class="num">Price</th>
+              <th class="num">Stock</th>
+              <th>Visibility</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for product in products %}
+              <tr data-search="{{ product.name }} {{ product.category.name }}">
+                <td>
+                  <span class="inventory-emoji">
+                    {% if product.image %}
+                      <img src="{% static product.image %}" alt="{{ product.name }}">
+                    {% else %}
+                      {{ product.emoji }}
+                    {% endif %}
+                  </span>
+                </td>
+                <td><strong>{{ product.name }}</strong><br><span class="muted">{{ product.category.name }}</span></td>
+                <td class="num">KES {{ product.price|floatformat:0 }}</td>
+                <td class="num">
+                  <div class="stock-control">
+                    <button type="button" class="tool" data-stock-url="{% url 'update_product_stock' product.pk %}" data-delta="-1" data-current="{{ product.stock }}" aria-label="Decrease stock">−</button>
+                    <strong data-stock-value>{{ product.stock }}</strong>
+                    <button type="button" class="tool" data-stock-url="{% url 'update_product_stock' product.pk %}" data-delta="1" data-current="{{ product.stock }}" aria-label="Increase stock">+</button>
+                  </div>
+                </td>
+                <td>
+                  <button type="button" class="chip tiny {% if product.is_active %}active{% endif %}" data-active-url="{% url 'toggle_product_active' product.pk %}">
+                    {% if product.is_active %}Live{% else %}Hidden{% endif %}
+                  </button>
+                </td>
+                <td><a href="/admin/store/product/{{ product.pk }}/change/" target="_blank" rel="noopener">Edit ↗</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="muted admin-count" id="productCount">{{ products|length }} shown</p>
+    </section>
+
+    <section class="panel neu" id="deletions">
+      <div class="section-head">
+        <div>
+          <h2>Account deletions</h2>
+          <p>Every customer request waits here until an admin approves or rejects it.</p>
+        </div>
+        <span class="status">{{ deletion_requests|length }} pending</span>
+      </div>
+
+      <div class="table-wrap">
+        <table id="deletionsTable">
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Requested</th>
+              <th>Reason</th>
+              <th>Decision</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for request_item in deletion_requests %}
+              <tr data-search="{{ request_item.username }} {{ request_item.email }}">
+                <td>
+                  <strong>{{ request_item.username }}</strong><br>
+                  <span class="muted">{{ request_item.email|default:"No email" }}</span>
+                </td>
+                <td>{{ request_item.created_at|date:"M j, Y · P" }}</td>
+                <td class="deletion-reason">{{ request_item.reason|default:"—"|linebreaksbr }}</td>
+                <td>
+                  <div class="deletion-actions">
+                    <form method="post" action="{% url 'approve_account_deletion' request_item.pk %}">
+                      {% csrf_token %}
+                      <button type="submit" class="button danger small">Approve &amp; delete</button>
+                    </form>
+                    <form method="post" action="{% url 'reject_account_deletion' request_item.pk %}" class="deletion-reject">
+                      {% csrf_token %}
+                      <input type="text" name="admin_note" maxlength="1000" placeholder="Reason for keeping account (optional)">
+                      <button type="submit" class="button secondary small">Reject</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="muted">No pending account deletion requests.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if recent_deletion_requests %}
+        <div class="section-head deletion-history-head">
+          <div><h3>Recent decisions</h3></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Status</th>
+                <th>Reviewed</th>
+                <th>Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for request_item in recent_deletion_requests %}
+                <tr>
+                  <td>{{ request_item.username }}</td>
+                  <td><span class="status">{{ request_item.get_status_display }}</span></td>
+                  <td>{{ request_item.reviewed_at|date:"M j, Y"|default:"—" }}</td>
+                  <td>{{ request_item.admin_note|default:"—" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{% static 'store/admin.js' %}?v=8" defer></script>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends 'store/base.html' %}
+
+{% block title %}Send your order | CLOUD9 KENYA{% endblock %}
+
+{% block content %}
+  <div class="section-head"><h1>One last step</h1></div>
+
+  <div class="panel wa-checkout" data-reveal>
+    <div class="wa-icon">💬</div>
+    <h2>Order #{{ order.pk }} is ready</h2>
+    <p class="muted">We saved your order. Send the ready-made message below to <strong>{{ whatsapp_display }}</strong> on WhatsApp and we will confirm availability and delivery there. No online payment is needed.</p>
+
+    <div class="wa-actions">
+      <a class="button" href="{{ whatsapp_url }}" target="_blank" rel="noopener">Open WhatsApp &amp; send order →</a>
+      <button type="button" class="button secondary" data-copy-whatsapp>Copy message</button>
+    </div>
+
+    <div class="wa-preview">
+      <div class="wa-preview-head">Your message</div>
+      <pre id="whatsappMessage">{{ whatsapp_message }}</pre>
+    </div>
+
+    <p class="muted">Total: <strong class="price">KES {{ order.total }}</strong> · {{ order.items.count }} item{{ order.items.count|pluralize }}</p>
+    <div class="actions">
+      <a class="button secondary" href="{% url 'order_detail' order.pk %}">View saved order</a>
+      <a class="button secondary" href="{% url 'product_list' %}">Keep shopping</a>
+    </div>
+  </div>
+{% endblock %}

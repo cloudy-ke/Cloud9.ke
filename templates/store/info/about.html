@@ -1,0 +1,64 @@
+{% extends 'store/info/base_info.html' %}
+
+{% block title %}About CLOUD9 KENYA | Nairobi essentials{% endblock %}
+{% block eyebrow %}About us{% endblock %}
+{% block heading %}Built in Nairobi, for considered living.{% endblock %}
+{% block intro %}CLOUD9 KENYA is a small, curated catalogue for responsible adults — glass, grinders, CBD oils and the accessories that go with them. Fewer products, checked properly, explained clearly.{% endblock %}
+
+{% block info_content %}
+  <div class="panel info-panel">
+    <h2>Why we keep it small</h2>
+    <p>A long catalogue is easy. A useful one is harder. We list a focused range so each item can be photographed, described and checked before it reaches you. If something is out of stock, we would rather say so than take an order we cannot fulfil.</p>
+    <p>Everything is priced in Kenyan shillings. Orders are confirmed with a real person on WhatsApp before anything is packed or sent, so you can ask questions about a product, delivery or pickup first.</p>
+  </div>
+
+  <div class="info-card-grid">
+    <div class="info-card">
+      <span aria-hidden="true">✦</span>
+      <h3>Curated, not crowded</h3>
+      <p>A short list of products we can stand behind, with real photos and plain descriptions.</p>
+    </div>
+    <div class="info-card">
+      <span aria-hidden="true">◈</span>
+      <h3>Discreet by default</h3>
+      <p>Orders are packed plainly. What is inside is not written on the outside.</p>
+    </div>
+    <div class="info-card">
+      <span aria-hidden="true">💬</span>
+      <h3>A person, not a bot</h3>
+      <p>Questions, changes and delivery arrangements are handled over WhatsApp — {{ whatsapp_display }}.</p>
+    </div>
+  </div>
+
+  <div class="panel info-panel">
+    <h2>How an order works</h2>
+    <ol class="steps">
+      <li>
+        <span class="step-num">1</span>
+        <div><strong>Browse and add to your bag</strong><p>Product pages show the price in KES, what is in stock and the full description.</p></div>
+      </li>
+      <li>
+        <span class="step-num">2</span>
+        <div><strong>Check out with your details</strong><p>We save the order so you have a record, then prepare a prefilled WhatsApp message.</p></div>
+      </li>
+      <li>
+        <span class="step-num">3</span>
+        <div><strong>Confirm on WhatsApp</strong><p>We check availability and agree on payment, delivery or pickup. No payment is taken on this website.</p></div>
+      </li>
+      <li>
+        <span class="step-num">4</span>
+        <div><strong>Packed and handed over</strong><p>Your order is packed discreetly and delivered or collected as agreed.</p></div>
+      </li>
+    </ol>
+  </div>
+
+  <div class="notice">
+    <strong>WhatsApp-first, no online payment</strong>
+    <p>We do not take card or mobile-money details on this website. Orders are saved here, then confirmed with a person on WhatsApp. Age is declared at the gate and may be checked again at handover. Product photos are representative — ask us for another angle or more detail before ordering if you need it.</p>
+  </div>
+
+  <div class="actions">
+    <a class="button" href="{% url 'product_list' %}">Explore the collection</a>
+    <a class="button secondary" href="{% url 'delivery' %}">Delivery &amp; pickup</a>
+  </div>
+{% endblock %}

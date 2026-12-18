@@ -1,0 +1,792 @@
+import json
+from decimal import Decimal
+from unittest.mock import patch
+from urllib.error import URLError
+
+from django.contrib.auth.models import User
+from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client, RequestFactory, TestCase, override_settings
+from django.urls import reverse
+
+from .models import (
+    AccountDeletionRequest,
+    Category,
+    LoginThrottle,
+    Order,
+    Product,
+    Profile,
+)
+from .security import _client_ip
+
+
+class ShopTests(TestCase):
+    def setUp(self):
+        category = Category.objects.create(name='Glass', slug='glass')
+        self.product = Product.objects.create(
+            category=category,
+            name='Glass Pipe',
+            slug='glass-pipe',
+            price=Decimal('10.00'),
+            stock=3,
+        )
+        self.client.post(reverse('age_gate'), {'confirm_age': 'yes'})
+
+    def test_age_gate_blocks_shop(self):
+        response = Client().get(reverse('product_list'))
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response['Location'].startswith(reverse('age_gate')))
+
+    def test_product_list_shows_product(self):
+        response = self.client.get(reverse('product_list'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Glass Pipe')
+
+    def test_checkout_creates_order_and_reduces_stock(self):
+        User.objects.create_user('buyer', password='testpass123')
+        self.client.login(username='buyer', password='testpass123')
+
+        self.client.post(reverse('add_to_cart', args=['glass-pipe']), {'quantity': 2})
+        response = self.client.get(reverse('cart'))
+        self.assertContains(response, 'Glass Pipe')
+
+        response = self.client.post(reverse('checkout'), {
+            'customer_name': 'Test Buyer',
+            'shipping_address': '1 Test Street',
+        })
+        order = Order.objects.get()
+        self.assertRedirects(response, reverse('whatsapp_checkout', args=[order.pk]))
+        self.assertEqual(order.total, Decimal('20.00'))
+        self.assertEqual(order.items.count(), 1)
+
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 1)
+        self.assertEqual(self.client.get(reverse('cart')).context['items'], [])
+
+    def test_multi_item_checkout_reduces_each_stock_correctly(self):
+        second = Product.objects.create(
+            category=self.product.category,
+            name='Second Pipe',
+            slug='second-pipe',
+            price=Decimal('20.00'),
+            stock=7,
+        )
+        User.objects.create_user('multibuyer', password='testpass123')
+        self.client.login(username='multibuyer', password='testpass123')
+        self.client.post(reverse('add_to_cart', args=[self.product.slug]), {'quantity': 2})
+        self.client.post(reverse('add_to_cart', args=[second.slug]), {'quantity': 3})
+
+        response = self.client.post(reverse('checkout'), {
+            'customer_name': 'Multi Buyer',
+            'shipping_address': '2 Test Street',
+        })
+
+        self.assertEqual(response.status_code, 302)
+        self.product.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual(self.product.stock, 1)
+        self.assertEqual(second.stock, 4)
+
+    @override_settings(
+        GREENAPI_ID_INSTANCE='12345',
+        GREENAPI_API_TOKEN='secret-token',
+        WHATSAPP_ALERT_TO='+254 700 000 000',
+    )
+    @patch('store.notifications.urlopen')
+    def test_checkout_sends_whatsapp_alert(self, mock_urlopen):
+        response_mock = mock_urlopen.return_value.__enter__.return_value
+        response_mock.status = 200
+        response_mock.read.return_value = b'{"idMessage":"msg-1"}'
+
+        User.objects.create_user('alertbuyer', password='testpass123')
+        self.client.login(username='alertbuyer', password='testpass123')
+        self.client.post(reverse('add_to_cart', args=['glass-pipe']), {'quantity': 1})
+
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse('checkout'), {
+                'customer_name': 'Alert Buyer',
+                'shipping_address': '3 Test Street',
+            })
+
+        order = Order.objects.get()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(mock_urlopen.call_count, 1)
+        request = mock_urlopen.call_args.args[0]
+        self.assertEqual(
+            request.full_url,
+            'https://api.green-api.com/waInstance12345/sendMessage/secret-token',
+        )
+        payload = json.loads(request.data.decode())
+        self.assertEqual(payload['chatId'], '254700000000@c.us')
+        self.assertIn(f'New CLOUD9 KENYA order #{order.pk}', payload['message'])
+        self.assertIn('Glass Pipe', payload['message'])
+        self.assertIn('3 Test Street', payload['message'])
+
+    @override_settings(
+        GREENAPI_ID_INSTANCE='12345',
+        GREENAPI_API_TOKEN='secret-token',
+        WHATSAPP_ALERT_TO='254700000000',
+    )
+    @patch('store.notifications.urlopen', side_effect=URLError('offline'))
+    def test_whatsapp_alert_failure_does_not_break_checkout(self, mock_urlopen):
+        User.objects.create_user('failbuyer', password='testpass123')
+        self.client.login(username='failbuyer', password='testpass123')
+        self.client.post(reverse('add_to_cart', args=['glass-pipe']), {'quantity': 1})
+
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse('checkout'), {
+                'customer_name': 'Fail Buyer',
+                'shipping_address': '5 Test Street',
+            })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Order.objects.count(), 1)
+        self.assertEqual(mock_urlopen.call_count, 1)
+
+    @override_settings(
+        GREENAPI_ID_INSTANCE='',
+        GREENAPI_API_TOKEN='',
+        WHATSAPP_ALERT_TO='254700000000',
+    )
+    @patch('store.notifications.urlopen')
+    def test_order_alert_skipped_without_whatsapp_credentials(self, mock_urlopen):
+        User.objects.create_user('quietbuyer', password='testpass123')
+        self.client.login(username='quietbuyer', password='testpass123')
+        self.client.post(reverse('add_to_cart', args=['glass-pipe']), {'quantity': 1})
+
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse('checkout'), {
+                'customer_name': 'Quiet Buyer',
+                'shipping_address': '4 Test Street',
+            })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Order.objects.count(), 1)
+        self.assertEqual(mock_urlopen.call_count, 0)
+
+    def test_profile_created_and_editable(self):
+        user = User.objects.create_user('profiled', password='testpass123')
+        self.assertTrue(Profile.objects.filter(user=user).exists())
+        self.client.login(username='profiled', password='testpass123')
+
+        response = self.client.get(reverse('profile'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'profile-form')
+
+        response = self.client.post(reverse('profile'), {
+            'first_name': 'Profile',
+            'last_name': 'Tester',
+            'email': 'profile@example.com',
+            'phone': '+254700000001',
+            'address': 'Kilimani, Nairobi',
+        })
+        self.assertRedirects(response, reverse('profile'))
+        user.refresh_from_db()
+        self.assertEqual(user.get_full_name(), 'Profile Tester')
+        self.assertEqual(user.profile.phone, '+254700000001')
+        self.assertEqual(user.profile.address, 'Kilimani, Nairobi')
+
+    def test_health_endpoint_reports_ok(self):
+        response = self.client.get(reverse('health'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'status': 'ok'})
+
+    def test_customer_can_change_password(self):
+        user = User.objects.create_user('changepass', password='oldpass123')
+        self.client.force_login(user)
+        response = self.client.post(reverse('password_change'), {
+            'old_password': 'oldpass123',
+            'new_password1': 'NewCloud9!2026',
+            'new_password2': 'NewCloud9!2026',
+        })
+        self.assertRedirects(response, reverse('password_change_done'))
+        user.refresh_from_db()
+        self.assertTrue(user.check_password('NewCloud9!2026'))
+
+    @override_settings(
+        EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'
+    )
+    def test_password_reset_sends_email(self):
+        User.objects.create_user(
+            'resetme', email='reset@example.com', password='testpass123'
+        )
+        response = self.client.post(reverse('password_reset'), {
+            'email': 'reset@example.com',
+        })
+        self.assertRedirects(response, reverse('password_reset_done'))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('/password-reset/confirm/', mail.outbox[0].body)
+
+    def test_customer_deletion_request_waits_for_admin(self):
+        user = User.objects.create_user('leaveme', password='testpass123')
+        user_pk = user.pk
+        self.client.force_login(user)
+        response = self.client.post(reverse('delete_account'), {
+            'password': 'testpass123',
+            'reason': 'Moving away',
+            'confirm': 'on',
+        })
+        self.assertRedirects(response, reverse('profile'))
+        self.assertTrue(User.objects.filter(pk=user_pk).exists())
+        deletion = AccountDeletionRequest.objects.get(user=user)
+        self.assertEqual(deletion.status, AccountDeletionRequest.Status.PENDING)
+        self.assertEqual(deletion.reason, 'Moving away')
+
+    def test_customer_cannot_create_duplicate_pending_request(self):
+        user = User.objects.create_user('leaveme1', password='testpass123')
+        AccountDeletionRequest.objects.create(
+            user=user, username=user.username
+        )
+        self.client.force_login(user)
+        response = self.client.post(reverse('delete_account'), {
+            'password': 'testpass123',
+            'confirm': 'on',
+        })
+        self.assertRedirects(response, reverse('profile'))
+        self.assertEqual(
+            AccountDeletionRequest.objects.filter(
+                user=user, status=AccountDeletionRequest.Status.PENDING
+            ).count(),
+            1,
+        )
+
+    def test_customer_can_cancel_pending_deletion(self):
+        user = User.objects.create_user('leavecancel', password='testpass123')
+        deletion = AccountDeletionRequest.objects.create(
+            user=user, username=user.username
+        )
+        self.client.force_login(user)
+        response = self.client.post(reverse('cancel_deletion_request'))
+        self.assertRedirects(response, reverse('profile'))
+        deletion.refresh_from_db()
+        self.assertEqual(
+            deletion.status, AccountDeletionRequest.Status.CANCELLED
+        )
+        self.assertTrue(User.objects.filter(pk=user.pk).exists())
+
+    def test_profile_shows_pending_deletion_request(self):
+        user = User.objects.create_user('leaveview', password='testpass123')
+        AccountDeletionRequest.objects.create(
+            user=user, username=user.username, reason='No longer needed'
+        )
+        self.client.force_login(user)
+        response = self.client.get(reverse('profile'))
+        self.assertContains(response, 'waiting for admin approval')
+        self.assertContains(response, 'Cancel deletion request')
+
+    def test_admin_dashboard_shows_pending_deletion_request(self):
+        customer = User.objects.create_user(
+            'leavequeue', password='testpass123'
+        )
+        AccountDeletionRequest.objects.create(
+            user=customer, username=customer.username, reason='Please remove me'
+        )
+        staff = User.objects.create_user(
+            'queueadmin', password='testpass123', is_staff=True
+        )
+        self.client.force_login(staff)
+        response = self.client.get(reverse('admin_dashboard'))
+        self.assertContains(response, 'Account deletions')
+        self.assertContains(response, 'leavequeue')
+        self.assertContains(response, 'Approve &amp; delete')
+
+    def test_admin_approval_deletes_account_and_anonymises_orders(self):
+        customer = User.objects.create_user(
+            'leaveme2', password='testpass123'
+        )
+        order = Order.objects.create(
+            user=customer,
+            total=Decimal('20.00'),
+            customer_name='Private Name',
+            shipping_address='Private Address',
+            notes='Private note',
+        )
+        deletion = AccountDeletionRequest.objects.create(
+            user=customer, username=customer.username, email='private@example.com'
+        )
+        staff = User.objects.create_user(
+            'approver', password='testpass123', is_staff=True
+        )
+        self.client.force_login(staff)
+        response = self.client.post(
+            reverse('approve_account_deletion', args=[deletion.pk])
+        )
+        self.assertRedirects(response, reverse('admin_dashboard'))
+        self.assertFalse(User.objects.filter(username='leaveme2').exists())
+        order.refresh_from_db()
+        self.assertEqual(order.user.username, 'deleted-account')
+        self.assertEqual(order.customer_name, 'Deleted customer')
+        self.assertEqual(order.shipping_address, 'Removed at customer request')
+        self.assertEqual(order.notes, '')
+        deletion.refresh_from_db()
+        self.assertEqual(
+            deletion.status, AccountDeletionRequest.Status.APPROVED
+        )
+        self.assertEqual(deletion.username, 'leaveme2')
+        self.assertIsNone(deletion.user)
+        self.assertEqual(deletion.reviewed_by, staff)
+
+    def test_admin_rejection_keeps_account(self):
+        customer = User.objects.create_user(
+            'leavestay', password='testpass123'
+        )
+        deletion = AccountDeletionRequest.objects.create(
+            user=customer, username=customer.username
+        )
+        staff = User.objects.create_user(
+            'rejecter', password='testpass123', is_staff=True
+        )
+        self.client.force_login(staff)
+        response = self.client.post(
+            reverse('reject_account_deletion', args=[deletion.pk]),
+            {'admin_note': 'Please contact us about your open order.'},
+        )
+        self.assertRedirects(response, reverse('admin_dashboard'))
+        self.assertTrue(User.objects.filter(pk=customer.pk).exists())
+        deletion.refresh_from_db()
+        self.assertEqual(
+            deletion.status, AccountDeletionRequest.Status.REJECTED
+        )
+        self.assertEqual(
+            deletion.admin_note,
+            'Please contact us about your open order.',
+        )
+
+    def test_non_staff_cannot_approve_deletion(self):
+        customer = User.objects.create_user(
+            'sneaky', password='testpass123'
+        )
+        deletion = AccountDeletionRequest.objects.create(
+            user=customer, username=customer.username
+        )
+        self.client.force_login(customer)
+        response = self.client.post(
+            reverse('approve_account_deletion', args=[deletion.pk])
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(User.objects.filter(pk=customer.pk).exists())
+        deletion.refresh_from_db()
+        self.assertEqual(
+            deletion.status, AccountDeletionRequest.Status.PENDING
+        )
+
+    def test_delete_account_requires_correct_password(self):
+        user = User.objects.create_user('stayhere', password='testpass123')
+        self.client.force_login(user)
+        response = self.client.post(reverse('delete_account'), {
+            'password': 'wrong-password',
+            'confirm': 'on',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(User.objects.filter(pk=user.pk).exists())
+        self.assertFalse(
+            AccountDeletionRequest.objects.filter(user=user).exists()
+        )
+
+    def test_staff_cannot_delete_own_account_from_storefront(self):
+        staff = User.objects.create_user(
+            'staffdelete', password='testpass123', is_staff=True
+        )
+        self.client.force_login(staff)
+        response = self.client.post(reverse('delete_account'), {
+            'password': 'testpass123',
+            'confirm': 'on',
+        })
+        self.assertRedirects(response, reverse('profile'))
+        self.assertTrue(User.objects.filter(pk=staff.pk).exists())
+        self.assertFalse(
+            AccountDeletionRequest.objects.filter(user=staff).exists()
+        )
+
+    def test_customer_cannot_view_someone_elses_order(self):
+        owner = User.objects.create_user('owner', password='testpass123')
+        other = User.objects.create_user('other', password='testpass123')
+        order = Order.objects.create(
+            user=owner,
+            total=Decimal('10.00'),
+            customer_name='Owner',
+            shipping_address='1 Test Street',
+        )
+        self.client.login(username='other', password='testpass123')
+        response = self.client.get(reverse('order_detail', args=[order.pk]))
+        self.assertEqual(response.status_code, 403)
+
+    def test_admin_dashboard_requires_staff(self):
+        User.objects.create_user('customer', password='testpass123')
+        self.client.login(username='customer', password='testpass123')
+        response = self.client.get(reverse('admin_dashboard'))
+        self.assertEqual(response.status_code, 302)
+
+        staff = User.objects.create_user('staff', password='testpass123', is_staff=True)
+        self.client.login(username='staff', password='testpass123')
+        response = self.client.get(reverse('admin_dashboard'))
+        self.assertEqual(response.status_code, 200)
+
+    def test_admin_ajax_controls(self):
+        staff = User.objects.create_user('staff2', password='testpass123', is_staff=True)
+        self.client.login(username='staff2', password='testpass123')
+
+        order = Order.objects.create(
+            user=staff,
+            total=Decimal('10.00'),
+            customer_name='Staff Order',
+            shipping_address='1 Test Street',
+        )
+        response = self.client.post(
+            reverse('update_order_status', args=[order.pk]),
+            {'status': 'paid'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['status'], 'paid')
+
+        response = self.client.post(
+            reverse('update_product_stock', args=[self.product.pk]),
+            {'stock': 9},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(response.json()['stock'], 9)
+
+        response = self.client.post(
+            reverse('toggle_product_active', args=[self.product.pk]),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertFalse(response.json()['is_active'])
+
+        response = self.client.get(
+            reverse('admin_dashboard'),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertContains(response, 'Order pulse')
+
+    def test_age_gate_rejects_external_next(self):
+        response = self.client.post(reverse('age_gate'), {
+            'confirm_age': 'yes',
+            'next': 'https://evil.example/steal',
+        })
+        self.assertRedirects(
+            response, reverse('product_list'), fetch_redirect_response=False
+        )
+
+    def test_cart_panel_requires_age_verification(self):
+        response = Client().get(reverse('cart_panel'))
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response['Location'].startswith(reverse('age_gate')))
+
+    def test_logout_requires_post(self):
+        User.objects.create_user('logoutuser', password='testpass123')
+        self.client.login(username='logoutuser', password='testpass123')
+        self.assertEqual(self.client.get(reverse('logout')).status_code, 405)
+
+    def test_staff_logout_returns_to_staff_login(self):
+        User.objects.create_user(
+            'stafflogout', password='testpass123', is_staff=True
+        )
+        self.client.login(username='stafflogout', password='testpass123')
+        response = self.client.post(reverse('logout'))
+        self.assertRedirects(
+            response, reverse('admin_login'), fetch_redirect_response=False
+        )
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_login_throttle_trusts_last_forwarded_address(self):
+        request = RequestFactory().post(reverse('login'))
+        request.META['HTTP_X_FORWARDED_FOR'] = (
+            '203.0.113.9, 198.51.100.7'
+        )
+        request.META['REMOTE_ADDR'] = '127.0.0.1'
+        self.assertEqual(_client_ip(request), '198.51.100.7')
+
+        request.META['HTTP_X_REAL_IP'] = '198.51.100.8'
+        self.assertEqual(_client_ip(request), '198.51.100.8')
+
+    def test_login_throttle_ignores_proxy_headers_when_exposed(self):
+        request = RequestFactory().post(reverse('login'))
+        request.META['REMOTE_ADDR'] = '8.8.8.8'
+        request.META['HTTP_X_REAL_IP'] = '198.51.100.8'
+        request.META['HTTP_X_FORWARDED_FOR'] = '198.51.100.8'
+        self.assertEqual(_client_ip(request), '8.8.8.8')
+
+    def test_throttled_form_accepts_positional_request(self):
+        from .forms import ThrottledAuthenticationForm
+
+        request = RequestFactory().post(reverse('login'))
+        form = ThrottledAuthenticationForm(
+            request, {'username': 'someone', 'password': 'secret'}
+        )
+        self.assertIs(form.request, request)
+        self.assertIn('username', form.fields)
+
+    def test_admin_login_ignores_external_next(self):
+        User.objects.create_user(
+            'safe-next', password='testpass123', is_staff=True
+        )
+        response = self.client.post(
+            reverse('admin_login') + '?next=https://evil.example/steal',
+            {'username': 'safe-next', 'password': 'testpass123'},
+        )
+        self.assertRedirects(
+            response, reverse('admin_dashboard'), fetch_redirect_response=False
+        )
+
+    def test_admin_login_page_is_branded_and_staff_only(self):
+        response = Client().get(reverse('admin_login'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Admin sign in')
+        self.assertContains(response, 'Staff only')
+        self.assertContains(response, 'Customer login')
+
+    def test_staff_login_redirects_to_control_room(self):
+        User.objects.create_user(
+            'stafflogin', password='testpass123', is_staff=True
+        )
+        response = self.client.post(reverse('admin_login'), {
+            'username': 'stafflogin',
+            'password': 'testpass123',
+        })
+        self.assertRedirects(response, reverse('admin_dashboard'))
+        self.assertEqual(
+            int(self.client.session['_auth_user_id']),
+            User.objects.get(username='stafflogin').pk,
+        )
+        self.assertLessEqual(self.client.session.get_expiry_age(), 28800)
+
+    def test_non_staff_cannot_use_admin_login(self):
+        User.objects.create_user(
+            'notstaff', password='testpass123', is_staff=False
+        )
+        response = self.client.post(reverse('admin_login'), {
+            'username': 'notstaff',
+            'password': 'testpass123',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'staff account')
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_admin_login_locks_after_repeated_failures(self):
+        User.objects.create_user(
+            'lockedstaff', password='testpass123', is_staff=True
+        )
+        for _ in range(5):
+            response = self.client.post(reverse('admin_login'), {
+                'username': 'lockedstaff',
+                'password': 'wrong-password',
+            })
+        self.assertContains(response, 'Too many failed sign-in attempts')
+        response = self.client.post(reverse('admin_login'), {
+            'username': 'lockedstaff',
+            'password': 'testpass123',
+        })
+        self.assertContains(response, 'Too many failed sign-in attempts')
+        self.assertNotIn('_auth_user_id', self.client.session)
+        LoginThrottle.objects.all().delete()
+
+    def test_anonymous_admin_access_redirects_to_staff_login(self):
+        response = Client().get(reverse('admin_dashboard'))
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            response['Location'].startswith(reverse('admin_login'))
+        )
+
+    def test_django_admin_login_uses_store_branding(self):
+        response = Client().get('/admin/login/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Django administration')
+        self.assertContains(response, 'Control room sign in')
+
+    def test_django_admin_login_is_throttled(self):
+        User.objects.create_user(
+            'djangolocked', password='testpass123', is_staff=True
+        )
+        for _ in range(5):
+            response = self.client.post('/admin/login/', {
+                'username': 'djangolocked',
+                'password': 'wrong-password',
+                'next': '/admin/',
+            })
+        self.assertContains(response, 'Too many failed sign-in attempts')
+        response = self.client.post('/admin/login/', {
+            'username': 'djangolocked',
+            'password': 'testpass123',
+            'next': '/admin/',
+        })
+        self.assertContains(response, 'Too many failed sign-in attempts')
+        self.assertNotIn('_auth_user_id', self.client.session)
+        LoginThrottle.objects.all().delete()
+
+    def test_security_headers_are_present(self):
+        response = self.client.get(reverse('product_list'))
+        self.assertIn('Content-Security-Policy', response)
+        self.assertIn("object-src 'none'", response['Content-Security-Policy'])
+        self.assertEqual(
+            response['Permissions-Policy'],
+            'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+        )
+        self.assertEqual(response['X-Frame-Options'], 'DENY')
+        self.assertEqual(response['X-Content-Type-Options'], 'nosniff')
+        self.assertEqual(
+            response['X-Permitted-Cross-Domain-Policies'], 'none'
+        )
+
+    def test_admin_pages_are_noindex_and_not_cached(self):
+        for url in (reverse('admin_login'), '/admin/login/'):
+            response = Client().get(url)
+            self.assertEqual(
+                response['X-Robots-Tag'], 'noindex, nofollow, noarchive'
+            )
+            self.assertEqual(response['Cache-Control'], 'no-store, private')
+
+    def test_checkout_uses_fresh_stock_after_cart_was_read(self):
+        User.objects.create_user('freshbuyer', password='testpass123')
+        self.client.login(username='freshbuyer', password='testpass123')
+        self.client.post(reverse('add_to_cart', args=['glass-pipe']), {'quantity': 2})
+        Product.objects.filter(pk=self.product.pk).update(stock=10)
+
+        response = self.client.post(reverse('checkout'), {
+            'customer_name': 'Fresh Buyer',
+            'shipping_address': '2 Test Street',
+        })
+        self.assertEqual(response.status_code, 302)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 8)
+
+    def test_cart_tolerates_tampered_session(self):
+        session = self.client.session
+        session['cart'] = {'not-a-number': 5, str(self.product.pk): 2}
+        session.save()
+        response = self.client.get(reverse('cart'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context['items']), 1)
+        self.assertEqual(response.context['items'][0]['quantity'], 2)
+
+    def test_cart_quantity_can_be_changed_and_item_removed(self):
+        self.client.post(reverse('add_to_cart', args=['glass-pipe']), {'quantity': 2})
+        url = reverse('update_cart', args=[self.product.pk])
+
+        response = self.client.post(url, {'delta': 1})
+        self.assertRedirects(response, reverse('cart'))
+        self.assertEqual(self.client.session['cart'][str(self.product.pk)], 3)
+
+        response = self.client.post(url, {'quantity': '0'}, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['quantity'], 0)
+        self.assertNotIn(str(self.product.pk), self.client.session['cart'])
+
+    def test_update_cart_clamps_to_stock(self):
+        self.client.post(reverse('add_to_cart', args=['glass-pipe']), {'quantity': 2})
+        url = reverse('update_cart', args=[self.product.pk])
+
+        self.client.post(url, {'quantity': 999})
+        self.assertEqual(self.client.session['cart'][str(self.product.pk)], self.product.stock)
+
+        self.client.post(url, {'delta': -999})
+        self.assertNotIn(str(self.product.pk), self.client.session['cart'])
+
+    def test_profile_rejects_non_image_picture(self):
+        User.objects.create_user('uploader', password='testpass123')
+        self.client.login(username='uploader', password='testpass123')
+        upload = SimpleUploadedFile(
+            'notes.txt', b'definitely not an image', content_type='text/plain'
+        )
+        response = self.client.post(reverse('profile'), {
+            'first_name': 'Upload',
+            'last_name': 'Tester',
+            'email': 'uploader@example.com',
+            'phone': '+254700000002',
+            'address': 'Kilimani, Nairobi',
+            'picture': upload,
+        })
+        self.assertEqual(response.status_code, 200)
+        form = response.context['profile_form']
+        self.assertIn(
+            'Please choose a JPG, PNG, WebP or GIF image.',
+            form.errors['picture'],
+        )
+
+    def test_profile_rejects_fake_image_extension(self):
+        User.objects.create_user('fakeuploader', password='testpass123')
+        self.client.login(username='fakeuploader', password='testpass123')
+        upload = SimpleUploadedFile(
+            'fake.png', b'not really a png', content_type='image/png'
+        )
+        response = self.client.post(reverse('profile'), {
+            'first_name': 'Fake',
+            'last_name': 'Uploader',
+            'email': 'fakeuploader@example.com',
+            'phone': '+254700000003',
+            'address': 'Westlands, Nairobi',
+            'picture': upload,
+        })
+        self.assertEqual(response.status_code, 200)
+        form = response.context['profile_form']
+        self.assertIn(
+            'That file does not look like a supported image.',
+            form.errors['picture'],
+        )
+
+    def test_pages_include_csrf_meta_token(self):
+        response = self.client.get(reverse('product_list'))
+        self.assertContains(response, 'name="csrf-token"')
+
+    def test_information_and_policy_pages_are_public(self):
+        for name in (
+            'about', 'contact', 'delivery', 'faq',
+            'terms', 'privacy', 'returns', 'age_policy',
+        ):
+            with self.subTest(page=name):
+                response = Client().get(reverse(name))
+                self.assertEqual(response.status_code, 200)
+
+    def test_footer_and_shop_link_to_trust_pages(self):
+        response = self.client.get(reverse('product_list'))
+        for name in ('about', 'contact', 'delivery', 'faq', 'privacy', 'returns', 'age_policy'):
+            self.assertContains(response, reverse(name))
+        self.assertContains(response, 'Real feedback only')
+        self.assertNotContains(response, 'Sample reviews')
+        self.assertNotContains(response, 'not verified customer reviews')
+
+    def test_order_timeline_reflects_status(self):
+        user = User.objects.create_user('timeline', password='testpass123')
+        order = Order.objects.create(
+            user=user,
+            total=Decimal('10.00'),
+            customer_name='Timeline Tester',
+            shipping_address='1 Test Street',
+        )
+
+        self.assertEqual(
+            [step['state'] for step in order.status_timeline()],
+            ['done', 'current', 'todo'],
+        )
+
+        order.status = Order.Status.PAID
+        self.assertEqual(
+            [step['state'] for step in order.status_timeline()],
+            ['done', 'done', 'current'],
+        )
+
+        order.status = Order.Status.FULFILLED
+        self.assertEqual(
+            [step['state'] for step in order.status_timeline()],
+            ['done', 'done', 'done'],
+        )
+
+        order.status = Order.Status.CANCELLED
+        self.assertEqual(order.status_timeline(), [])
+
+    def test_order_detail_shows_progress_and_confirmed_label(self):
+        user = User.objects.create_user('tracker', password='testpass123')
+        order = Order.objects.create(
+            user=user,
+            total=Decimal('10.00'),
+            customer_name='Tracker',
+            shipping_address='1 Test Street',
+            status=Order.Status.PAID,
+        )
+        self.client.login(username='tracker', password='testpass123')
+        response = self.client.get(reverse('order_detail', args=[order.pk]))
+        self.assertContains(response, 'Order progress')
+        self.assertContains(response, 'Confirmed on WhatsApp')
+        self.assertContains(response, 'Confirmed')
+        self.assertNotContains(response, '>Paid<')
+

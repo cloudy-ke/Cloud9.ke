@@ -1,0 +1,44 @@
+{% extends 'store/base.html' %}
+
+{% block title %}Checkout | CLOUD9 KENYA{% endblock %}
+
+{% block content %}
+  <div class="section-head"><h1>Checkout</h1></div>
+
+  <div class="panel wa-note">
+    <strong>💬 Orders are confirmed on WhatsApp.</strong>
+    <span>We save your order, then you send the prefilled details to {{ whatsapp_display }}. No card or online payment is taken.</span>
+  </div>
+
+  <div class="panel table-wrap">
+    <table>
+      <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Total</th></tr></thead>
+      <tbody>
+        {% for item in items %}
+          <tr>
+            <td>{{ item.product.name }}</td>
+            <td class="num">{{ item.quantity }}</td>
+            <td class="num">KES {{ item.line_total }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="total-row"><strong>Total</strong><strong class="price">KES {{ total }}</strong></div>
+  </div>
+
+  <div class="panel">
+    <h2>Your details</h2>
+    <form class="stack" method="post">
+      {% csrf_token %}
+      {% for field in form %}
+        <div>
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="helptext">{{ field.help_text }}</div>{% endif %}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+      <button type="submit">Continue to WhatsApp →</button>
+    </form>
+  </div>
+{% endblock %}

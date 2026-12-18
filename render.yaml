@@ -1,0 +1,60 @@
+# Render Blueprint for CLOUD9 KENYA (free, no credit card).
+# 1. Push this repo to GitHub.
+# 2. In Render: New + > Blueprint, pick the repo.
+# 3. Create a free Postgres database on Neon (no card) and paste its connection
+#    string as DATABASE_URL in the Render service's Environment tab.
+# 4. Add the other env vars listed below (generate a DJANGO_SECRET_KEY).
+# 5. In your DigitalPlat DNS panel add the CNAME/A records Render shows for
+#    cloud9ke.qd.je, then add the custom domain in Render.
+#
+# NOTE: the web service is free but sleeps after ~15 minutes of inactivity.
+# The first request after sleep takes 30-60 seconds.
+services:
+  - type: web
+    name: cloud9-kenya
+    runtime: python
+    plan: free
+    buildCommand: "./build.sh"
+    startCommand: "gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120"
+    healthCheckPath: /health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.3"
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_SECURE
+        value: "1"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_ALLOWED_HOSTS
+        value: "cloud9ke.qd.je,www.cloud9ke.qd.je"
+      - key: CSRF_TRUSTED_ORIGINS
+        value: "https://cloud9ke.qd.je,https://www.cloud9ke.qd.je"
+      - key: SITE_URL
+        value: "https://cloud9ke.qd.je"
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SSL_REQUIRE
+        value: "1"
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: GREENAPI_ID_INSTANCE
+        sync: false
+      - key: GREENAPI_API_TOKEN
+        sync: false
+      - key: WHATSAPP_ALERT_TO
+        value: "254143438890"
+      - key: EMAIL_HOST
+        value: "smtp-relay.brevo.com"
+      - key: EMAIL_PORT
+        value: "587"
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: EMAIL_USE_TLS
+        value: "1"
+      - key: DEFAULT_FROM_EMAIL
+        value: "CLOUD9 KENYA <orders@cloud9ke.qd.je>"
+      - key: DJANGO_LOG_LEVEL
+        value: "INFO"

@@ -1,0 +1,31 @@
+{% extends 'store/base.html' %}
+
+{% block title %}Log in | CLOUD9 KENYA{% endblock %}
+
+{% block content %}
+  <div class="panel auth-card">
+    <h1>Log in</h1>
+    <p class="muted">Sign in to check out and see your orders.</p>
+    <form class="stack" method="post" style="margin: 0 auto; text-align: left;">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="notice">
+          <strong>Could not sign in</strong>
+          {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+        </div>
+      {% endif %}
+      {% for field in form %}
+        <div>
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit">Log in</button>
+    </form>
+    <p class="muted"><a href="{% url 'password_reset' %}">Forgot password?</a></p>
+    <p class="muted">New here? <a href="{% url 'register' %}">Create an account</a></p>
+    <p class="muted"><a href="{% url 'admin_login' %}">Staff sign in →</a></p>
+  </div>
+{% endblock %}

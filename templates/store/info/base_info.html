@@ -1,0 +1,41 @@
+{% extends 'store/base.html' %}
+
+{% block content %}
+  <section class="info-hero" data-reveal>
+    <span class="eyebrow">{% block eyebrow %}Help &amp; information{% endblock %}</span>
+    <h1>{% block heading %}{% endblock %}</h1>
+    <p>{% block intro %}{% endblock %}</p>
+  </section>
+
+  <div class="info-shell">
+    <aside class="info-nav" aria-label="Information pages">
+      <span class="info-nav-title">Help &amp; info</span>
+      <a href="{% url 'about' %}" {% if request.resolver_match.url_name == 'about' %}class="active" aria-current="page"{% endif %}>About CLOUD9 KENYA</a>
+      <a href="{% url 'contact' %}" {% if request.resolver_match.url_name == 'contact' %}class="active" aria-current="page"{% endif %}>Contact us</a>
+      <a href="{% url 'delivery' %}" {% if request.resolver_match.url_name == 'delivery' %}class="active" aria-current="page"{% endif %}>Delivery &amp; pickup</a>
+      <a href="{% url 'faq' %}" {% if request.resolver_match.url_name == 'faq' %}class="active" aria-current="page"{% endif %}>FAQ</a>
+      <span class="info-nav-title">Policies</span>
+      <a href="{% url 'terms' %}" {% if request.resolver_match.url_name == 'terms' %}class="active" aria-current="page"{% endif %}>Terms of sale</a>
+      <a href="{% url 'privacy' %}" {% if request.resolver_match.url_name == 'privacy' %}class="active" aria-current="page"{% endif %}>Privacy</a>
+      <a href="{% url 'returns' %}" {% if request.resolver_match.url_name == 'returns' %}class="active" aria-current="page"{% endif %}>Returns &amp; refunds</a>
+      <a href="{% url 'age_policy' %}" {% if request.resolver_match.url_name == 'age_policy' %}class="active" aria-current="page"{% endif %}>21+ policy</a>
+    </aside>
+
+    <div class="info-content" data-reveal>
+      {% block info_content %}{% endblock %}
+
+      <div class="info-cta panel">
+        <div>
+          <h2>Still have a question?</h2>
+          <p class="muted">WhatsApp is the fastest way to reach us. Send your order number or the product you are asking about.</p>
+        </div>
+        <div class="actions">
+          <a class="button" href="{{ whatsapp_url }}" target="_blank" rel="noopener">💬 Chat on WhatsApp</a>
+          <a class="button secondary" href="{% url 'contact' %}">Contact details</a>
+        </div>
+      </div>
+
+      <p class="info-updated">Last updated 2 December 2026 · {{ whatsapp_display }}</p>
+    </div>
+  </div>
+{% endblock %}

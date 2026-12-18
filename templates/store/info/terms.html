@@ -1,0 +1,66 @@
+{% extends 'store/info/base_info.html' %}
+
+{% block title %}Terms of sale | CLOUD9 KENYA{% endblock %}
+{% block eyebrow %}Policies{% endblock %}
+{% block heading %}Terms of sale{% endblock %}
+{% block intro %}Plain-English terms for ordering from CLOUD9 KENYA. They explain how an order becomes binding, how prices and delivery work, and what happens if something goes wrong.{% endblock %}
+
+{% block info_content %}
+  <div class="notice">
+    <strong>Last updated 3 December 2026</strong>
+    <p>These terms apply to every order placed through CLOUD9 KENYA. Read them together with our Delivery, Returns and Privacy pages.</p>
+  </div>
+
+  <div class="policy">
+    <section>
+      <h2>1. Who we are</h2>
+      <p>CLOUD9 KENYA is a Nairobi-based catalogue for adults aged 21 and over. In these terms, “we”, “us” and “our” mean CLOUD9 KENYA, and “you” means the customer using this website.</p>
+    </section>
+
+    <section>
+      <h2>2. Orders are requests until confirmed</h2>
+      <p>Adding items to your bag and submitting checkout creates an order request. It does not automatically reserve stock or form a binding sale. A sale is formed only when we confirm the order with you on WhatsApp, including availability, the final total and delivery or pickup arrangements.</p>
+      <p>We may decline or cancel an order if stock is unavailable, the details look incorrect or fraudulent, or we cannot lawfully supply the product.</p>
+    </section>
+
+    <section>
+      <h2>3. Prices and stock</h2>
+      <p>All prices are shown in Kenyan shillings (KES). Prices and availability can change without notice, but the price we confirm on WhatsApp is the price that applies to your order. If stock changes before confirmation, we will contact you before taking any payment.</p>
+    </section>
+
+    <section>
+      <h2>4. Payment</h2>
+      <p>This website does not process payments and does not ask for card details. Payment is arranged directly with us on WhatsApp after your order is confirmed. Never send payment to anyone who contacts you claiming to represent us without verifying the number on this site.</p>
+    </section>
+
+    <section>
+      <h2>5. Delivery and pickup</h2>
+      <p>Delivery areas, fees and timing are agreed on WhatsApp before dispatch. See <a href="{% url 'delivery' %}">Delivery &amp; pickup</a>. Risk in the goods passes to you when they are handed over at the agreed delivery point or collected by you.</p>
+    </section>
+
+    <section>
+      <h2>6. Age requirement</h2>
+      <p>You must be at least 21 years old to order. By confirming the age gate you declare that you meet this requirement. We may ask for identification at handover and may refuse supply if we are not satisfied. See the <a href="{% url 'age_policy' %}">21+ policy</a>.</p>
+    </section>
+
+    <section>
+      <h2>7. Responsible use</h2>
+      <p>Products must be used lawfully and in line with their instructions. You are responsible for checking that possession and use are legal where you live, and for keeping products away from children and anyone under 21. We do not provide medical advice; ask a qualified professional about health questions.</p>
+    </section>
+
+    <section>
+      <h2>8. Cancellations, returns and refunds</h2>
+      <p>Tell us as soon as possible if you need to change or cancel an order. Once an order is packed or out for delivery, changes may not be possible. Returns and refunds are handled under our <a href="{% url 'returns' %}">Returns &amp; refunds</a> policy.</p>
+    </section>
+
+    <section>
+      <h2>9. Liability</h2>
+      <p>We take reasonable care to describe products accurately and pack them properly. To the extent permitted by law, we are not liable for indirect losses or for misuse of a product. Nothing in these terms limits rights you have under Kenyan consumer law.</p>
+    </section>
+
+    <section>
+      <h2>10. Changes and contact</h2>
+      <p>We may update these terms as the store develops. The date at the top of this page shows the latest version. Questions? WhatsApp {{ whatsapp_display }} or visit <a href="{% url 'contact' %}">Contact us</a>.</p>
+    </section>
+  </div>
+{% endblock %}

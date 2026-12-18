@@ -1,0 +1,130 @@
+{% extends 'store/base.html' %}
+{% load static %}
+
+{% block title %}{{ product.name }} | CLOUD9 KENYA{% endblock %}
+
+{% block content %}
+  <p><a href="{% url 'product_list' %}">← Back to shop</a></p>
+
+  <div class="detail-layout"
+    data-product-detail
+    data-product-slug="{{ product.slug }}"
+    data-product-name="{{ product.name }}"
+    data-product-image="{% if product.image %}{% static product.image %}{% endif %}"
+    data-product-price="KES {{ product.price|floatformat:0 }}">
+
+    <div class="panel product-detail" data-reveal>
+      <div class="product-media">
+        <div class="product-art" data-product-hero data-zoom-open>
+          {% if product.image %}
+            <img src="{% static product.image %}" alt="{{ product.name }}" data-hero-image>
+          {% else %}
+            <span class="art-emoji">{{ product.emoji }}</span>
+          {% endif %}
+          {% if product.gallery|length > 1 %}
+            <span class="zoom-hint">⤢ Tap to zoom</span>
+          {% endif %}
+        </div>
+
+        {% if product.gallery|length > 1 %}
+          <div class="image-bar" data-image-bar>
+            {% for image in product.gallery %}
+              <button type="button" class="thumb {% if forloop.first %}active{% endif %}"
+                data-gallery-index="{{ forloop.counter0 }}"
+                data-image="{% static image %}"
+                aria-label="View photo {{ forloop.counter }} of {{ product.name }}">
+                <img src="{% static image %}" alt="" loading="lazy">
+              </button>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="detail-copy">
+        <div class="badge-row">
+          <span class="status">{{ product.category.name }}</span>
+          {% if product.badge %}<span class="status pending">{{ product.badge }}</span>{% endif %}
+        </div>
+
+        <h1>{{ product.name }}</h1>
+        <div class="detail-price-row">
+          <div class="detail-price">KES {{ product.price|floatformat:0 }}</div>
+          <div class="detail-actions">
+            <button type="button" class="like-button detail-save" data-save="{{ product.pk }}" aria-label="Save {{ product.name }}">
+              <span class="like-icon">♡</span><span class="like-label">Like</span>
+            </button>
+            <button type="button" class="icon-button detail-share" data-share aria-label="Copy product link" title="Copy link">🔗</button>
+          </div>
+        </div>
+
+        <div class="story-panel" data-story>
+          <div class="story-head">
+            <span class="eyebrow">The lowdown</span>
+            <button type="button" class="story-toggle" aria-expanded="true">Hide details <span>⌃</span></button>
+          </div>
+          <div class="story-body">
+            <p class="detail-desc">{{ product.description }}</p>
+            <div class="story-tags">
+              <span>✓ Quality checked</span>
+              <span>◈ Discreet packing</span>
+              <span>💬 Ask on WhatsApp</span>
+              {% if product.badge %}<span>✦ {{ product.badge }}</span>{% endif %}
+            </div>
+          </div>
+        </div>
+
+        <p class="stock {% if not product.in_stock %}out{% endif %}">
+          {% if product.in_stock %}{{ product.stock }} in stock{% else %}Currently out of stock{% endif %}
+        </p>
+
+        {% if product.in_stock %}
+          <form class="buy-row" method="post" action="{% url 'add_to_cart' product.slug %}">
+            {% csrf_token %}
+            <label class="muted qty-label" for="quantity">Qty</label>
+            <div class="qty-stepper">
+              <button type="button" class="tool" data-step="-1" aria-label="Decrease quantity">−</button>
+              <input id="quantity" type="number" name="quantity" value="1" min="1" max="{{ product.stock }}" aria-label="Quantity">
+              <button type="button" class="tool" data-step="1" aria-label="Increase quantity">+</button>
+            </div>
+            <button type="submit">Add to cart</button>
+            <a class="button secondary ask-button" target="_blank" rel="noopener"
+              href="{{ whatsapp_url }}?text=Hi%20Cloud9%2C%20I%27m%20asking%20about%20{{ product.name|urlencode }}">
+              💬 Ask about this
+            </a>
+          </form>
+        {% else %}
+          <p class="muted">This item is unavailable right now.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if related_products %}
+      <div class="related-strip">
+        <div class="section-head"><h2>You might also like</h2><a href="{% url 'product_list' %}?category={{ product.category.slug }}">See all →</a></div>
+        <div class="related-grid">
+          {% for item in related_products %}
+            <a class="related-card" href="{{ item.get_absolute_url }}">
+              <div class="related-art">
+                {% if item.image %}
+                  <img src="{% static item.image %}" alt="{{ item.name }}" loading="lazy">
+                {% else %}
+                  <span>{{ item.emoji }}</span>
+                {% endif %}
+                {% if item.badge %}<span class="card-badge">{{ item.badge }}</span>{% endif %}
+              </div>
+              <div class="related-info">
+                <strong>{{ item.name }}</strong>
+                <span class="price">KES {{ item.price|floatformat:0 }}</span>
+              </div>
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="recent-strip" id="recentStrip" hidden>
+      <div class="section-head"><h2>Recently viewed</h2></div>
+      <div class="recent-list" id="recentList"></div>
+    </div>
+  </div>
+{% endblock %}

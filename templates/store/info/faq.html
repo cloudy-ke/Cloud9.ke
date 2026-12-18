@@ -1,0 +1,106 @@
+{% extends 'store/info/base_info.html' %}
+
+{% block title %}FAQ | CLOUD9 KENYA{% endblock %}
+{% block eyebrow %}Frequently asked{% endblock %}
+{% block heading %}Straight answers, before you ask.{% endblock %}
+{% block intro %}The questions customers ask most, answered in plain English. If yours is not here, message us on WhatsApp and a person will reply.{% endblock %}
+
+{% block info_content %}
+  <div class="faq-list">
+    <details class="faq-item" open>
+      <summary>How do I place an order?<span class="faq-icon" aria-hidden="true">+</span></summary>
+      <div class="faq-answer">
+        <p>Add what you want to your bag, open the bag and continue to checkout. Enter your name and delivery or pickup details, then send the prepared order message on WhatsApp. Nothing is charged on this website — we confirm stock and the final total with you first.</p>
+      </div>
+    </details>
+
+    <details class="faq-item">
+      <summary>Do I pay on this website?<span class="faq-icon" aria-hidden="true">+</span></summary>
+      <div class="faq-answer">
+        <p>No. This store does not take online payments and does not ask for card details. Payment is arranged directly with us on WhatsApp after your order is confirmed.</p>
+      </div>
+    </details>
+
+    <details class="faq-item">
+      <summary>How much is delivery?<span class="faq-icon" aria-hidden="true">+</span></summary>
+      <div class="faq-answer">
+        <p>It depends on your area. We confirm the delivery fee on WhatsApp before dispatch, so you always know the full amount before committing. See <a href="{% url 'delivery' %}">Delivery &amp; pickup</a> for more detail.</p>
+      </div>
+    </details>
+
+    <details class="faq-item">
+      <summary>Do you deliver outside Nairobi?<span class="faq-icon" aria-hidden="true">+</span></summary>
+      <div class="faq-answer">
+        <p>Sometimes. Send us your town and postcode on WhatsApp before ordering and we will confirm whether a courier can reach you and what it costs.</p>
+      </div>
+    </details>
+
+    <details class="faq-item">
+      <summary>Can I collect my order instead?<span class="faq-icon" aria-hidden="true">+</span></summary>
+      <div class="faq-answer">
+        <p>Yes, by arrangement. Choose pickup in your message, and we will share the collection point and a time window once the order is confirmed and packed.</p>
+      </div>
+    </details>
+
+    <details class="faq-item">
+      <summary>How old do I need to be?<span class="faq-icon" aria-hidden="true">+</span></summary>
+      <div class="faq-answer">
+        <p>You must be 21 or older. The age gate is a self-declaration, not an identity check, and we may ask for ID at handover. Read the full <a href="{% url 'age_policy' %}">21+ policy</a>.</p>
+      </div>
+    </details>
+
+    <details class="faq-item">
+      <summary>Are the products genuine?<span class="faq-icon" aria-hidden="true">+</span></summary>
+      <div class="faq-answer">
+        <p>Products are sourced and checked before listing, and the description tells you what you are getting. If you need a specific material, size or compatibility detail, ask before ordering — we would rather answer a question than have you guess.</p>
+      </div>
+    </details>
+
+    <details class="faq-item">
+      <summary>What if an item is out of stock?<span class="faq-icon" aria-hidden="true">+</span></summary>
+      <div class="faq-answer">
+        <p>Out-of-stock items cannot be added to the bag. If stock changes between checkout and confirmation, we will tell you on WhatsApp and offer a refund, a replacement or a wait — your choice.</p>
+      </div>
+    </details>
+
+    <details class="faq-item">
+      <summary>Can I change or cancel an order?<span class="faq-icon" aria-hidden="true">+</span></summary>
+      <div class="faq-answer">
+        <p>Message us as soon as possible with your order number. We can usually change or cancel before packing. Once an order is out for delivery, changes may not be possible.</p>
+      </div>
+    </details>
+
+    <details class="faq-item">
+      <summary>What if something is wrong with my order?<span class="faq-icon" aria-hidden="true">+</span></summary>
+      <div class="faq-answer">
+        <p>Contact us on WhatsApp within 24 hours of handover with your order number and clear photos of the issue. See <a href="{% url 'returns' %}">Returns &amp; refunds</a> for what is covered.</p>
+      </div>
+    </details>
+
+    <details class="faq-item">
+      <summary>Is my information private?<span class="faq-icon" aria-hidden="true">+</span></summary>
+      <div class="faq-answer">
+        <p>We keep the details needed to run your account and order, and we do not sell them. Our <a href="{% url 'privacy' %}">privacy page</a> explains what is stored and how to ask for a copy or deletion.</p>
+      </div>
+    </details>
+
+    <details class="faq-item">
+      <summary>Can I leave a review?<span class="faq-icon" aria-hidden="true">+</span></summary>
+      <div class="faq-answer">
+        <p>Yes. Send your feedback on WhatsApp after your order is confirmed. We only publish reviews with the customer’s permission, and we do not display invented ratings or stars.</p>
+      </div>
+    </details>
+
+    <details class="faq-item">
+      <summary>Why do you ask me to confirm I am 21+?<span class="faq-icon" aria-hidden="true">+</span></summary>
+      <div class="faq-answer">
+        <p>Some products in this catalogue are intended for adults only. The gate is there to set expectations and to keep the store focused on responsible adult customers. It is not a substitute for checking local law or for real identity verification.</p>
+      </div>
+    </details>
+  </div>
+
+  <div class="notice">
+    <strong>Still stuck?</strong>
+    <p>WhatsApp {{ whatsapp_display }} with your question. Include an order number if you have one so we can help faster.</p>
+  </div>
+{% endblock %}

@@ -1,0 +1,101 @@
+{% load static %}
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#275c53">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Staff sign in | CLOUD9 KENYA</title>
+  <link rel="icon" href="{% static 'store/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'store/style.css' %}?v=27">
+  <link rel="stylesheet" href="{% static 'store/admin_login.css' %}?v=1">
+  <script src="{% static 'store/app.js' %}?v=20" defer></script>
+</head>
+<body class="admin-login-page">
+  <main class="admin-login-shell">
+    <section class="admin-login-story">
+      <a class="brand admin-login-brand" href="{% url 'product_list' %}">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="{% static 'store/brand/cloud9-logo.webp' %}" alt="" width="96" height="45">
+        </span>
+        CLOUD9<span class="brand-sub">Kenya</span>
+      </a>
+
+      <span class="eyebrow">Nairobi HQ · staff access</span>
+      <h1>One calm place to run the shop.</h1>
+      <p class="admin-login-lede">Sign in to review orders, adjust stock, answer deletion requests and keep the storefront moving.</p>
+
+      <ul class="admin-login-points">
+        <li><span>🧾</span> Orders and WhatsApp hand-offs</li>
+        <li><span>📦</span> Live inventory and stock alerts</li>
+        <li><span>🛡️</span> Customer deletion approvals</li>
+      </ul>
+
+      <a class="admin-login-back" href="{% url 'product_list' %}">← Back to the shopfront</a>
+    </section>
+
+    <section class="admin-login-panel panel neu">
+      <div class="admin-login-head">
+        <span class="admin-login-badge" aria-hidden="true">🔐</span>
+        <div>
+          <span class="eyebrow">Staff only</span>
+          <h2>Admin sign in</h2>
+          <p>Use your staff account to open the control room.</p>
+        </div>
+      </div>
+
+      {% if messages %}
+        <div class="admin-login-messages">
+          {% for message in messages %}
+            <div class="message {{ message.tags }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if user.is_authenticated and not user.is_staff %}
+        <div class="notice admin-login-error">
+          <strong>Signed in as {{ user.username }}</strong>
+          <p>This is a customer account. Signing in below will switch to your staff account.</p>
+        </div>
+      {% endif %}
+
+      <form class="stack" method="post" action="{% url 'admin_login' %}">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <div class="notice admin-login-error">
+            <strong>Could not sign in</strong>
+            {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+          </div>
+        {% endif %}
+
+        <div class="field">
+          <label for="{{ form.username.id_for_label }}">Username</label>
+          {{ form.username }}
+          {{ form.username.errors }}
+        </div>
+        <div class="field">
+          <label for="{{ form.password.id_for_label }}">Password</label>
+          {{ form.password }}
+          {{ form.password.errors }}
+        </div>
+
+        <input type="hidden" name="next" value="{{ next }}">
+        <button type="submit">Sign in to control room</button>
+      </form>
+
+      <div class="admin-login-links">
+        <a href="{% url 'password_reset' %}">Forgot password?</a>
+        <a href="{% url 'login' %}">Customer login</a>
+      </div>
+
+      <p class="admin-login-note">Protected by lockout after repeated failed attempts. Staff sessions expire after 8 hours.</p>
+    </section>
+  </main>
+
+  <footer class="admin-login-footer">
+    <span>CLOUD9 KENYA · Nairobi</span>
+    <span>21+ only · Staff access is logged</span>
+  </footer>
+</body>
+</html>

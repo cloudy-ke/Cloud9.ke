@@ -1,0 +1,79 @@
+{% extends 'store/base.html' %}
+
+{% block title %}Order #{{ order.pk }} | CLOUD9 KENYA{% endblock %}
+
+{% block content %}
+  <p><a href="{% url 'order_list' %}">← All orders</a></p>
+
+  <div class="panel">
+    <div class="section-head">
+      <h1>Order #{{ order.pk }}</h1>
+      <span class="status {{ order.status }}">{{ order.get_status_display }}</span>
+    </div>
+    <p class="muted">Placed {{ order.created_at|date:"M j, Y, P" }} by {{ order.customer_name }}</p>
+  </div>
+
+  {% if order.status == 'cancelled' %}
+    <div class="panel timeline-panel">
+      <h2>Order progress</h2>
+      <div class="timeline-cancelled">
+        <strong>This order was cancelled.</strong>
+        <p>If you did not expect this, or you would like to order again, message us on WhatsApp with order #{{ order.pk }}.</p>
+      </div>
+    </div>
+  {% else %}
+    <div class="panel timeline-panel">
+      <h2>Order progress</h2>
+      <ol class="order-timeline">
+        {% for step in order.status_timeline %}
+          <li class="tl-step {{ step.state }}">
+            <span class="tl-dot" aria-hidden="true">{% if step.state == 'done' %}✓{% elif step.state == 'current' %}•{% endif %}</span>
+            <div class="tl-copy">
+              <strong>{{ step.label }}</strong>
+              <span>{{ step.hint }}</span>
+              {% if forloop.first %}<small>Placed {{ order.created_at|date:"M j, Y, P" }}</small>{% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+      {% if order.status == 'pending' %}
+        <p class="timeline-hint">Next step: send your order on WhatsApp so we can confirm stock and arrange delivery or pickup.</p>
+      {% elif order.status == 'paid' %}
+        <p class="timeline-hint">Your order is confirmed. We will update this page again when it is completed.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <div class="panel table-wrap">
+    <table>
+      <thead><tr><th>Item</th><th class="num">Price</th><th class="num">Qty</th><th class="num">Total</th></tr></thead>
+      <tbody>
+        {% for item in order.items.all %}
+          <tr>
+            <td>{{ item.name }}</td>
+            <td class="num">KES {{ item.price }}</td>
+            <td class="num">{{ item.quantity }}</td>
+            <td class="num">KES {{ item.line_total }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="total-row"><strong>Total</strong><strong class="price">KES {{ order.total }}</strong></div>
+  </div>
+
+  <div class="panel">
+    <h2>Complete on WhatsApp</h2>
+    <p class="muted">Send your order details to {{ whatsapp_display }} to confirm availability and delivery.</p>
+    <div class="actions">
+      <a class="button" href="{{ whatsapp_url }}" target="_blank" rel="noopener">Send order on WhatsApp →</a>
+      <button type="button" class="button secondary" data-copy-whatsapp>Copy message</button>
+    </div>
+    <pre class="wa-preview-text" id="whatsappMessage">{{ whatsapp_message }}</pre>
+  </div>
+
+  <div class="panel">
+    <h3>Contact / pickup address</h3>
+    <p class="muted">{{ order.shipping_address|linebreaks }}</p>
+    {% if order.notes %}<h3>Notes</h3><p class="muted">{{ order.notes|linebreaks }}</p>{% endif %}
+  </div>
+{% endblock %}

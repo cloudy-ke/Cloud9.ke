@@ -1,0 +1,59 @@
+{% extends 'store/info/base_info.html' %}
+
+{% block title %}Contact CLOUD9 KENYA | WhatsApp support{% endblock %}
+{% block eyebrow %}Contact us{% endblock %}
+{% block heading %}Talk to a real person.{% endblock %}
+{% block intro %}WhatsApp is our main support channel. Ask about a product, an existing order, delivery or pickup — we will reply as soon as we can during Nairobi business hours.{% endblock %}
+
+{% block info_content %}
+  <div class="contact-grid">
+    <div class="contact-card primary">
+      <span class="contact-icon" aria-hidden="true">💬</span>
+      <h2>WhatsApp</h2>
+      <p class="contact-number">{{ whatsapp_display }}</p>
+      <p>Best for product questions, order changes, delivery and pickup arrangements.</p>
+      <a class="button" href="{{ whatsapp_url }}" target="_blank" rel="noopener">Open WhatsApp →</a>
+    </div>
+    <div class="contact-card">
+      <span class="contact-icon" aria-hidden="true">📍</span>
+      <h2>Location</h2>
+      <p><strong>Nairobi, Kenya</strong></p>
+      <p>We serve Nairobi and surrounding areas. The exact pickup point is shared on WhatsApp once an order is confirmed.</p>
+    </div>
+    <div class="contact-card">
+      <span class="contact-icon" aria-hidden="true">🕘</span>
+      <h2>Reply window</h2>
+      <p>We aim to reply within a few hours during normal Nairobi business hours.</p>
+      <p class="muted">Messages sent later in the evening are usually answered the next working day.</p>
+    </div>
+  </div>
+
+  <div class="panel info-panel">
+    <h2>Make your message easy to answer</h2>
+    <p>Include as much of this as you can:</p>
+    <ul class="check-list">
+      <li>Your order number, if you already have one (for example <strong>#1042</strong>).</li>
+      <li>The product name you are asking about.</li>
+      <li>Your delivery area or whether you prefer pickup.</li>
+      <li>Any deadline you are working with.</li>
+    </ul>
+    <p class="muted">Please do not send payment details, passwords or sensitive documents over WhatsApp.</p>
+  </div>
+
+  <div class="panel info-panel">
+    <h2>What we can help with</h2>
+    <ul class="check-list">
+      <li>Product details, materials, sizing and compatibility.</li>
+      <li>Stock checks and restock questions.</li>
+      <li>Changes to an order before it is packed.</li>
+      <li>Delivery, pickup and order progress.</li>
+      <li>Damaged, missing or incorrect items.</li>
+    </ul>
+    <p class="muted">WhatsApp keeps the conversation and your order details in one place. If you need to send photos, do it there.</p>
+  </div>
+
+  <div class="notice">
+    <strong>Before you order</strong>
+    <p>No payment is collected on this website. Prices, stock and delivery costs are confirmed on WhatsApp before dispatch. CLOUD9 KENYA is for adults aged 21 and over.</p>
+  </div>
+{% endblock %}

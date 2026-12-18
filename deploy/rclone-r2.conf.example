@@ -1,0 +1,23 @@
+# rclone remote for Cloudflare R2 backups.
+#
+# Save as /root/.config/rclone/rclone.conf and lock it down:
+#   sudo install -d -m 700 /root/.config/rclone
+#   sudo install -m 600 rclone-r2.conf /root/.config/rclone/rclone.conf
+#
+# Create the credentials in the Cloudflare dashboard:
+#   R2 > Manage R2 API Tokens > Create API token
+#   Permissions: Object Read & Write, limited to the backup bucket.
+#
+# Then test:
+#   sudo rclone lsd r2:
+#   sudo rclone lsf r2:cloud9-backups
+#
+# Use "r2:cloud9-backups" as RCLONE_REMOTE in /etc/cloud9/cloud9.env.
+
+[r2]
+type = s3
+provider = Cloudflare
+access_key_id = REPLACE_WITH_ACCESS_KEY_ID
+secret_access_key = REPLACE_WITH_SECRET_ACCESS_KEY
+endpoint = https://REPLACE_WITH_ACCOUNT_ID.r2.cloudflarestorage.com
+acl = private

@@ -1,0 +1,105 @@
+{% load static %}
+{% if not order_alerts_configured %}
+  <div class="notice">
+    <strong>WhatsApp order alerts are off</strong>
+    <p>Set <code>GREENAPI_ID_INSTANCE</code>, <code>GREENAPI_API_TOKEN</code> and <code>WHATSAPP_ALERT_TO</code> in the environment so new orders reach you on WhatsApp.</p>
+  </div>
+{% endif %}
+<div class="stat-grid admin-stats">
+  <div class="stat neu">
+    <strong>{{ stats.orders }}</strong>
+    <span>Total orders</span>
+  </div>
+  <div class="stat neu">
+    <strong>KES {{ stats.revenue|floatformat:0 }}</strong>
+    <span>Revenue (excl. cancelled)</span>
+  </div>
+  <div class="stat neu">
+    <strong>{{ stats.pending }}</strong>
+    <span>Needs attention</span>
+  </div>
+  <div class="stat neu">
+    <strong>{{ stats.low_stock }}</strong>
+    <span>Low stock items</span>
+  </div>
+  <div class="stat neu">
+    <strong>{{ stats.deletion_requests }}</strong>
+    <span>Deletion requests</span>
+  </div>
+</div>
+
+<div class="admin-grid">
+  <div class="panel chart-panel neu">
+    <div class="section-head">
+      <div><h2>Order pulse</h2><p>Last 7 days</p></div>
+      <span class="status">{{ stats.products }} live products</span>
+    </div>
+    <div class="bars">
+      {% for day in chart %}
+        <div class="bar-col" title="{{ day.date }} — {{ day.count }} order{{ day.count|pluralize }}">
+          <span class="bar-value">{{ day.count }}</span>
+          <div class="bar" style="height: {{ day.height }}%"></div>
+          <span class="bar-label">{{ day.label }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="panel neu">
+    <div class="section-head">
+      <div><h2>Order status</h2><p>Where things stand</p></div>
+    </div>
+    <div class="breakdown">
+      {% for row in status_breakdown %}
+        <div class="breakdown-row">
+          <span class="status {{ row.value }}">{{ row.label }}</span>
+          <div class="track"><i class="{{ row.value }}" style="width: {{ row.percent }}%"></i></div>
+          <b>{{ row.count }}</b>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="admin-grid">
+  <div class="panel neu" id="alerts">
+    <div class="section-head">
+      <div><h2>Low stock alerts</h2><p>Restock before you sell out</p></div>
+      <span class="status pending">{{ stats.low_stock }}</span>
+    </div>
+    {% if low_stock %}
+      <div class="alert-list">
+        {% for product in low_stock %}
+          <div class="alert-row">
+            <span class="alert-emoji">
+              {% if product.image %}
+                <img src="{% static product.image %}" alt="{{ product.name }}">
+              {% else %}
+                {{ product.emoji }}
+              {% endif %}
+            </span>
+            <div><strong>{{ product.name }}</strong><br><span class="muted">{{ product.category.name }}</span></div>
+            <span class="status cancelled">{{ product.stock }} left</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted">Everything is well stocked. ✨</p>
+    {% endif %}
+  </div>
+
+  <div class="panel neu">
+    <div class="section-head">
+      <div><h2>Top sellers</h2><p>By units ordered</p></div>
+    </div>
+    {% if top_products %}
+      <ol class="top-list">
+        {% for item in top_products %}
+          <li><span>{{ item.name }}</span><b>{{ item.qty }} sold</b></li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="muted">No orders yet — the first sale will show up here.</p>
+    {% endif %}
+  </div>
+</div>

@@ -1,0 +1,39 @@
+{% load static %}
+<input type="hidden" data-cart-count value="{{ cart_count }}">
+
+{% if items %}
+  <div class="drawer-list">
+    {% for item in items %}
+      <div class="drawer-item">
+        <div class="drawer-emoji">
+          {% if item.product.image %}
+            <img src="{% static item.product.image %}" alt="{{ item.product.name }}">
+          {% else %}
+            {{ item.product.emoji }}
+          {% endif %}
+        </div>
+        <div style="flex:1; min-width:0;">
+          <div class="name">{{ item.product.name }}</div>
+          <div class="meta">KES {{ item.product.price|floatformat:0 }} × {{ item.quantity }} · KES {{ item.line_total|floatformat:0 }}</div>
+          <div class="drawer-qty">
+            <button type="button" class="tool" data-update-url="{% url 'update_cart' item.product.pk %}" data-delta="-1" aria-label="Decrease quantity of {{ item.product.name }}">−</button>
+            <strong>{{ item.quantity }}</strong>
+            <button type="button" class="tool" data-update-url="{% url 'update_cart' item.product.pk %}" data-delta="1" aria-label="Increase quantity of {{ item.product.name }}">+</button>
+          </div>
+        </div>
+        <button type="button" class="tool" data-remove-url="{% url 'remove_from_cart' item.product.pk %}" aria-label="Remove {{ item.product.name }}">×</button>
+      </div>
+    {% endfor %}
+  </div>
+  <div class="drawer-foot">
+    <div class="total-row"><strong>Subtotal</strong><strong class="price">KES {{ total|floatformat:0 }}</strong></div>
+    <a class="button" href="{% url 'checkout' %}">Checkout</a>
+  </div>
+{% else %}
+  <div class="empty-bag">
+    <span class="big">🛍️</span>
+    <strong>Your bag is empty.</strong>
+    <p class="muted">Tap ⚡ on any product to add it.</p>
+    <a class="button secondary" href="{% url 'product_list' %}">Browse products</a>
+  </div>
+{% endif %}

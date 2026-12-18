@@ -1,0 +1,71 @@
+{% extends 'store/info/base_info.html' %}
+
+{% block title %}Privacy policy | CLOUD9 KENYA{% endblock %}
+{% block eyebrow %}Policies{% endblock %}
+{% block heading %}Privacy, without the small print.{% endblock %}
+{% block intro %}What we collect, why we keep it and how to ask us to remove it. We keep this short because a privacy page nobody reads protects nobody.{% endblock %}
+
+{% block info_content %}
+  <div class="notice">
+    <strong>Last updated 3 December 2026</strong>
+    <p>This page explains how CLOUD9 KENYA handles personal data for accounts, saved bags and orders. It covers the information we collect and the choices you have.</p>
+  </div>
+
+  <div class="policy">
+    <section>
+      <h2>1. What we collect</h2>
+      <ul class="check-list">
+        <li><strong>Account details:</strong> username, first and last name, email address and password. Passwords are stored as one-way hashes, never as plain text.</li>
+        <li><strong>Profile details:</strong> phone number, address and an optional profile picture that you choose to upload.</li>
+        <li><strong>Order details:</strong> the items you ordered, prices, quantities, the name and delivery or pickup details you enter, and any notes.</li>
+        <li><strong>Session data:</strong> the contents of your bag and whether you have confirmed the 21+ gate.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>2. Why we use it</h2>
+      <p>We use these details to create and secure your account, save your bag, prepare and confirm orders, arrange delivery or pickup, and respond when you contact us. We do not sell your personal data or use it for third-party advertising.</p>
+    </section>
+
+    <section>
+      <h2>3. WhatsApp</h2>
+      <p>When you choose to send an order or ask a question, this site opens WhatsApp with a prefilled message. The message is only sent when you press send inside WhatsApp. WhatsApp then handles that conversation under its own privacy terms, which we do not control.</p>
+    </section>
+
+    <section>
+      <h2>4. Cookies and local storage</h2>
+      <p>We use a small number of essential cookies: a session cookie to keep your bag and login, and a CSRF cookie to protect forms. We do not use advertising or analytics cookies.</p>
+      <p>Your browser may also store a few preferences locally on your device: your light/dark theme choice, products you have liked, and recently viewed products. These stay on your device and can be cleared from your browser settings.</p>
+    </section>
+
+    <section>
+      <h2>5. Service providers and external requests</h2>
+      <p>This site loads web fonts from Google Fonts, which means Google may see your IP address and browser details when the page loads. Product photos are served from this site. Hosting, email delivery and any future payment providers process data on our behalf; we will list them here as they are configured.</p>
+    </section>
+
+    <section>
+      <h2>6. How long we keep it</h2>
+      <p>Account and order records are kept while your account is active and for as long as needed to handle order, accounting or legal queries. Uploaded profile pictures are kept until you replace them or delete your account. When you delete your account, your login, profile details and picture are removed. Past order totals and item records are retained for accounting and legal records, with your name, delivery details and notes anonymised.</p>
+    </section>
+
+    <section>
+      <h2>7. Your choices</h2>
+      <p>You can update your name, email, phone, address and picture from your <a href="{% url 'profile' %}">profile</a> at any time, and change your password there. You can request account deletion from your profile. An admin reviews every request before the account is removed, and you can cancel a pending request. You can also ask us for a copy of your data, or ask us to correct it, by messaging {{ whatsapp_display }}. We may need to keep some order records where the law requires it.</p>
+    </section>
+
+    <section>
+      <h2>8. Security</h2>
+      <p>We use Django’s built-in password hashing, CSRF protection and secure cookie settings. Password reset emails are sent through our configured email provider. No website can promise perfect security, so please use a unique password and do not send passwords or payment details over WhatsApp.</p>
+    </section>
+
+    <section>
+      <h2>9. Children</h2>
+      <p>This store is for adults aged 21 and over. We do not knowingly collect data from anyone under 21. If you believe a minor has created an account, contact us and we will remove it.</p>
+    </section>
+
+    <section>
+      <h2>10. Changes and contact</h2>
+      <p>If this policy changes, we will update the date on this page. Questions or requests? WhatsApp {{ whatsapp_display }} or use the <a href="{% url 'contact' %}">contact page</a>.</p>
+    </section>
+  </div>
+{% endblock %}

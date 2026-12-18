@@ -1,0 +1,115 @@
+{% extends 'store/base.html' %}
+{% load static %}
+
+{% block title %}Shop | CLOUD9 KENYA{% endblock %}
+
+{% block content %}
+  <section class="hero" data-reveal>
+    <span class="eyebrow">Calm · curated · 21+</span>
+    <h1>Quality <span class="gradient-text">essentials</span>,<br>without the noise.</h1>
+    <p>Glass, grinders, CBD oils and carefully checked accessories — curated in Nairobi for responsible adults.</p>
+    <div class="hero-actions">
+      <a href="#products" class="button">Explore the collection ↓</a>
+      <button type="button" class="button secondary" id="openCartHero">Open my bag</button>
+    </div>
+    <div class="hero-facts">
+      <span class="hero-fact"><span>{{ products|length }}</span> curated products</span>
+      <span class="hero-fact"><span>KES</span> prices</span>
+      <span class="hero-fact"><span>WhatsApp</span> support</span>
+      <span class="hero-fact"><span>21+</span> adults only</span>
+    </div>
+  </section>
+
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-track">
+      CAREFULLY CURATED <b>✦</b> QUALITY CHECKED <b>✦</b> DISCREET PACKING <b>✦</b> NAIROBI <b>✦</b> 21+ ONLY <b>✦</b>
+      CAREFULLY CURATED <b>✦</b> QUALITY CHECKED <b>✦</b> DISCREET PACKING <b>✦</b> NAIROBI <b>✦</b> 21+ ONLY <b>✦</b>
+    </div>
+  </div>
+
+  <div class="care-strip" data-reveal>
+    <div class="care-item"><span>✓</span><strong>Quality checked</strong><small>Every item reviewed before listing</small></div>
+    <div class="care-item"><span>◈</span><strong>Discreet packing</strong><small>Plain, simple, no fuss</small></div>
+    <div class="care-item"><span>💬</span><strong>WhatsApp support</strong><small>Ask before you order</small></div>
+    <div class="care-item"><span>🔞</span><strong>Adults only</strong><small>21+ entry declaration</small></div>
+  </div>
+
+  <div id="products">
+    <div class="section-head" data-reveal>
+      <div>
+        <h2>The collection</h2>
+        <p>Open a product for full details, hit ♥ to save, or ⚡ to add to your bag.</p>
+      </div>
+      <span class="status" id="resultCount">{{ products|length }} items</span>
+    </div>
+
+    <div class="filters" data-reveal>
+      <a class="chip {% if not active_category %}active{% endif %}" href="{% url 'product_list' %}" data-append-query>All</a>
+      {% for category in categories %}
+        <a class="chip {% if active_category == category.slug %}active{% endif %}" href="{{ category.get_absolute_url }}" data-append-query>{{ category.name }}</a>
+      {% endfor %}
+      <button type="button" class="chip" id="savedChip">♥ Saved</button>
+    </div>
+
+    <form class="search-bar" id="productSearchForm" role="search" data-reveal>
+      <input type="search" data-live-search value="{{ query }}" placeholder="Search the drop…" aria-label="Search products">
+      <button type="submit">Find</button>
+    </form>
+
+    <div class="grid">
+      {% for product in products %}
+        <article class="product-card"
+          data-id="{{ product.pk }}"
+          data-name="{{ product.name }}"
+          data-description="{{ product.description }}"
+          data-category="{{ product.category.name }}">
+          <div class="card-art" data-url="{{ product.get_absolute_url }}" role="link" tabindex="0" aria-label="View {{ product.name }}">
+            {% if product.image %}
+              <img src="{% static product.image %}" alt="{{ product.name }}" loading="lazy">
+            {% else %}
+              <span class="art-emoji">{{ product.emoji }}</span>
+            {% endif %}
+            {% if product.badge %}<span class="card-badge">{{ product.badge }}</span>{% endif %}
+            <div class="card-tools">
+              <button type="button" class="tool card-like" data-save="{{ product.pk }}" aria-label="Save {{ product.name }}" title="Like {{ product.name }}">♡</button>
+              <a class="tool" href="{{ product.get_absolute_url }}" aria-label="View {{ product.name }}">↗</a>
+            </div>
+          </div>
+          <div class="card-body">
+            <span class="card-cat">{{ product.category.name }}</span>
+            <h3>{{ product.name }}</h3>
+            <p class="card-desc">{{ product.description|truncatechars:96 }}</p>
+            <div class="card-foot">
+              <span class="price">KES {{ product.price|floatformat:0 }}</span>
+              <span class="stock {% if not product.in_stock %}out{% endif %}">
+                {% if product.in_stock %}{{ product.stock }} left{% else %}Sold out{% endif %}
+              </span>
+            </div>
+            <div class="card-actions">
+              <a class="button secondary" href="{{ product.get_absolute_url }}">View product</a>
+              <button type="button" class="button quick-add" data-add-url="{% url 'add_to_cart' product.slug %}" {% if not product.in_stock %}disabled{% endif %}>
+                {% if product.in_stock %}⚡ Quick add{% else %}Unavailable{% endif %}
+              </button>
+            </div>
+          </div>
+        </article>
+      {% empty %}
+        <div class="panel">No products found. Try another search or category.</div>
+      {% endfor %}
+    </div>
+    <div class="panel" id="liveEmpty" hidden style="margin-top:18px;">No matches in this view. Try clearing the search or saved filter.</div>
+  </div>
+
+  <div class="section-head" data-reveal>
+    <div>
+      <h2>Real feedback only</h2>
+      <p>No invented reviews and no purchased stars.</p>
+    </div>
+  </div>
+  <div class="panel info-panel" data-reveal>
+    <p>We are not showing star ratings yet. After your order is confirmed, send your honest feedback on WhatsApp. If you are happy for us to quote it, we will ask before publishing anything — and we will only use your first name and area with your permission.</p>
+    <div class="actions">
+      <a class="button secondary" href="{{ whatsapp_url }}" target="_blank" rel="noopener">Share feedback on WhatsApp</a>
+    </div>
+  </div>
+{% endblock %}

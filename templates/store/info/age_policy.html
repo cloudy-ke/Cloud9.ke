@@ -1,0 +1,50 @@
+{% extends 'store/info/base_info.html' %}
+
+{% block title %}21+ policy | CLOUD9 KENYA{% endblock %}
+{% block eyebrow %}Policies{% endblock %}
+{% block heading %}Adults only: 21 and over.{% endblock %}
+{% block intro %}CLOUD9 KENYA is intended for responsible adults. Some products in the catalogue are regulated or unsuitable for younger customers, so entry and ordering are limited to people aged 21 or older.{% endblock %}
+
+{% block info_content %}
+  <div class="notice">
+    <strong>The online gate is a declaration. We may ask for ID at handover.</strong>
+    <p>Clicking through the age gate confirms that you are 21+. It does not prove your age, so we can ask for a valid ID before handing over an order and may refuse supply if we are not satisfied.</p>
+  </div>
+
+  <div class="policy">
+    <section>
+      <h2>1. Who can order</h2>
+      <p>You must be at least 21 years old to browse the catalogue, create an account or place an order. By confirming the age gate, you declare that you meet this requirement and that you are acting for yourself, not on behalf of a minor.</p>
+    </section>
+
+    <section>
+      <h2>2. How the gate works</h2>
+      <p>The gate stores a confirmation in your browser session so you do not have to answer on every page. It does not collect an ID document, date of birth or biometric data. Clearing your browser session means you will be asked again.</p>
+    </section>
+
+    <section>
+      <h2>3. Checks at handover</h2>
+      <p>We may ask for a valid ID at delivery or pickup if there is any doubt about age. We can refuse handover if we are not satisfied, and we will not deliver to someone who appears to be under 21.</p>
+    </section>
+
+    <section>
+      <h2>4. If a minor places an order</h2>
+      <p>If we discover that an order was placed by someone under 21, we will cancel it and arrange a refund of any amount paid. Please contact us immediately if you believe a minor has used your account or details.</p>
+    </section>
+
+    <section>
+      <h2>5. Responsible use</h2>
+      <p>Products must be used lawfully and according to their instructions. Keep them out of reach of children and anyone under 21. Do not drive or operate machinery after using products that may impair you, and ask a qualified professional about any health question.</p>
+    </section>
+
+    <section>
+      <h2>6. Local law</h2>
+      <p>Rules for regulated products differ by country and can change. It is your responsibility to check that possession and use are lawful where you are. We may limit or refuse an order where we believe supplying it would be unlawful.</p>
+    </section>
+
+    <section>
+      <h2>7. Questions</h2>
+      <p>WhatsApp {{ whatsapp_display }} if anything here is unclear. See also <a href="{% url 'terms' %}">Terms of sale</a> and <a href="{% url 'privacy' %}">Privacy</a>.</p>
+    </section>
+  </div>
+{% endblock %}

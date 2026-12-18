@@ -1,0 +1,72 @@
+{% extends 'store/base.html' %}
+{% load static %}
+
+{% block title %}Bag | CLOUD9 KENYA{% endblock %}
+
+{% block content %}
+  <div class="section-head"><h1>Your cart</h1></div>
+
+  {% if items %}
+    <div class="panel table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th class="num">Price</th>
+            <th class="num">Qty</th>
+            <th class="num">Total</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+            <tr>
+              <td>
+                {% if item.product.image %}
+                  <img class="table-thumb" src="{% static item.product.image %}" alt="{{ item.product.name }}">
+                {% else %}
+                  <span class="table-thumb emoji">{{ item.product.emoji }}</span>
+                {% endif %}
+                <a href="{{ item.product.get_absolute_url }}">{{ item.product.name }}</a>
+              </td>
+              <td class="num">KES {{ item.product.price }}</td>
+              <td class="num">
+                <form method="post" action="{% url 'update_cart' item.product.pk %}" class="cart-qty-form">
+                  {% csrf_token %}
+                  <div class="qty-stepper compact">
+                    <button type="button" class="tool" data-cart-step="-1" aria-label="Decrease quantity of {{ item.product.name }}">−</button>
+                    <input type="number" name="quantity" value="{{ item.quantity }}" min="1" max="{{ item.product.stock }}" aria-label="Quantity of {{ item.product.name }}">
+                    <button type="button" class="tool" data-cart-step="1" aria-label="Increase quantity of {{ item.product.name }}">+</button>
+                  </div>
+                  <button type="submit" class="button secondary small">Update</button>
+                </form>
+              </td>
+              <td class="num">KES {{ item.line_total }}</td>
+              <td class="num">
+                <form method="post" action="{% url 'remove_from_cart' item.product.pk %}">
+                  {% csrf_token %}
+                  <button class="button danger small" type="submit">Remove</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel summary">
+      <div class="total-row"><strong>Subtotal</strong><strong class="price">KES {{ total }}</strong></div>
+      <p class="muted">Payment is arranged on WhatsApp after we confirm your order.</p>
+      <div class="actions">
+        <a class="button" href="{% url 'checkout' %}">Checkout</a>
+        <a class="button secondary" href="{% url 'product_list' %}">Keep shopping</a>
+      </div>
+    </div>
+  {% else %}
+    <div class="panel">
+      <h2>Your cart is empty.</h2>
+      <p class="muted">Add something from the shop to get started.</p>
+      <a class="button" href="{% url 'product_list' %}">Browse products</a>
+    </div>
+  {% endif %}
+{% endblock %}
