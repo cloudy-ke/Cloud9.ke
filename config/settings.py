@@ -71,21 +71,6 @@ INSTALLED_APPS = [
     'store',
 ]
 
-# Optional Cloudinary media storage (used on Render free tier, where the local
-# disk is temporary). Enabled only when CLOUDINARY_URL is configured.
-if os.environ.get('CLOUDINARY_URL'):
-    # cloudinary_storage must appear before staticfiles for collectstatic/media.
-    INSTALLED_APPS = [
-        'django.contrib.admin',
-        'django.contrib.auth',
-        'django.contrib.contenttypes',
-        'django.contrib.sessions',
-        'django.contrib.messages',
-        'cloudinary_storage',
-        'django.contrib.staticfiles',
-        'cloudinary',
-        'store',
-    ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -260,14 +245,11 @@ STORAGES = {
     },
 }
 
-# Cloudinary stores uploaded media outside the web dyno's temporary disk.
-# The same CLOUDINARY_URL is used by the management dashboard and the SDK.
+# Cloudinary keeps uploaded media off Render's temporary disk. Only the
+# official SDK is used (see store/storage.py); static files stay on WhiteNoise.
 if os.environ.get('CLOUDINARY_URL'):
-    CLOUDINARY_STORAGE = {
-        'CLOUDINARY_URL': os.environ['CLOUDINARY_URL'],
-    }
     STORAGES['default'] = {
-        'BACKEND': 'cloudinary_storage.storage.MediaCloudinaryStorage',
+        'BACKEND': 'store.storage.CloudinaryMediaStorage',
     }
 
 WHATSAPP_NUMBER = '254143438890'

@@ -1,0 +1,130 @@
+"""Minimal Cloudinary storage backend for uploaded profile pictures.
+
+Used when CLOUDINARY_URL is configured (Render's free tier has a temporary
+disk, so uploads must live off-box). It only depends on the official
+`cloudinary` SDK and Django's Storage API, avoiding the old
+django-cloudinary-storage package whose collectstatic override breaks on
+Django 6.1.
+
+The stored database value is `folder/<random>.<ext>`. The matching Cloudinary
+public id is `folder/<random>` (Cloudinary keeps the format separately).
+"""
+
+import os
+import uuid
+from pathlib import Path
+from urllib.parse import urlparse
+
+from django.core.exceptions import ImproperlyConfigured
+from django.core.files.storage import Storage
+from django.utils.deconstruct import deconstructible
+
+
+def _parse_cloudinary_url(url):
+    parsed = urlparse(url)
+    if (
+        parsed.scheme != 'cloudinary'
+        or not parsed.hostname
+        or not parsed.username
+        or not parsed.password
+    ):
+        raise ImproperlyConfigured(
+            'CLOUDINARY_URL must look like cloudinary://API_KEY:API_SECRET@CLOUD_NAME.'
+        )
+    return parsed
+
+
+def _split_name(name):
+    """Return (public_id without extension, extension without dot)."""
+    normalized = name.replace('\\', '/').lstrip('/')
+    stem, ext = os.path.splitext(normalized)
+    return stem, ext.lstrip('.')
+
+
+@deconstructible
+class CloudinaryMediaStorage(Storage):
+    """Store media on Cloudinary using credentials from CLOUDINARY_URL."""
+
+    def __init__(self, cloudinary_url=None):
+        self._cloudinary_url = cloudinary_url
+
+    def _configure(self):
+        import cloudinary
+
+        url = self._cloudinary_url or os.environ.get('CLOUDINARY_URL', '')
+        parsed = _parse_cloudinary_url(url)
+        cloudinary.config(
+            cloud_name=parsed.hostname,
+            api_key=parsed.username,
+            api_secret=parsed.password,
+            secure=True,
+        )
+
+    def get_available_name(self, name, max_length=None):
+        # _save writes to a fresh random public id, so no probe is needed.
+        # This also avoids a Cloudinary API call on every save.
+        return name
+
+    def _save(self, name, content, max_length=None):
+        import cloudinary.uploader
+
+        self._configure()
+        folder = Path(name).parent.as_posix()
+        if folder in ('.', ''):
+            folder = 'profile-pictures'
+        ext = Path(name).suffix.lower().lstrip('.')
+        public_id = f'{folder}/{uuid.uuid4().hex}'
+        if hasattr(content, 'seek'):
+            content.seek(0)
+        cloudinary.uploader.upload(
+            content,
+            public_id=public_id,
+            resource_type='image',
+            overwrite=False,
+            invalidate=True,
+        )
+        return f'{public_id}.{ext}' if ext else public_id
+
+    def url(self, name):
+        import cloudinary.utils
+
+        if not name:
+            return ''
+        self._configure()
+        public_id, ext = _split_name(name)
+        options = {'resource_type': 'image', 'secure': True}
+        if ext:
+            options['format'] = ext
+        url, _options = cloudinary.utils.cloudinary_url(public_id, **options)
+        return url
+
+    def delete(self, name):
+        import cloudinary.uploader
+
+        if not name:
+            return
+        self._configure()
+        public_id, _ext = _split_name(name)
+        cloudinary.uploader.destroy(
+            public_id, resource_type='image', invalidate=True
+        )
+
+    def exists(self, name):
+        import cloudinary.api
+        from cloudinary.exceptions import NotFound
+
+        self._configure()
+        public_id, _ext = _split_name(name)
+        try:
+            cloudinary.api.resource(public_id, resource_type='image')
+            return True
+        except NotFound:
+            return False
+
+    def size(self, name):
+        import cloudinary.api
+
+        self._configure()
+        public_id, _ext = _split_name(name)
+        resource = cloudinary.api.resource(public_id, resource_type='image')
+        return int(resource.get('bytes', 0))
