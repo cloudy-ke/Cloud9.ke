@@ -796,3 +796,110 @@ class ShopTests(TestCase):
         self.assertContains(response, 'Confirmed')
         self.assertNotContains(response, '>Paid<')
 
+    def test_robots_txt_allows_public_pages_and_points_to_sitemap(self):
+        response = Client().get('/robots.txt')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response['Content-Type'], 'text/plain; charset=utf-8'
+        )
+        body = response.content.decode()
+        self.assertIn('User-agent: *', body)
+        self.assertIn('Allow: /', body)
+        self.assertIn('Disallow: /admin/', body)
+        self.assertIn('Disallow: /cart/', body)
+        self.assertIn(
+            'Sitemap: http://testserver/sitemap.xml', body
+        )
+
+    def test_sitemap_lists_public_pages_and_active_products(self):
+        inactive = Product.objects.create(
+            category=self.product.category,
+            name='Hidden Item',
+            slug='hidden-item',
+            price=Decimal('5.00'),
+            stock=1,
+            is_active=False,
+        )
+        response = Client().get('/sitemap.xml')
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn('http://testserver/', body)
+        self.assertIn('http://testserver/about/', body)
+        self.assertIn(
+            f'http://testserver{self.product.get_absolute_url()}', body
+        )
+        self.assertNotIn(inactive.slug, body)
+        self.assertNotIn('/cart/', body)
+        self.assertNotIn('/checkout/', body)
+        self.assertNotIn('/admin/', body)
+        self.assertNotIn('/profile/', body)
+
+    def test_product_list_has_description_canonical_and_local_business_schema(self):
+        response = self.client.get(reverse('product_list'))
+        self.assertContains(response, '<meta name="description" content="')
+        self.assertContains(
+            response,
+            '<link rel="canonical" href="http://testserver/">',
+        )
+        self.assertContains(response, '<meta property="og:title" content="')
+        self.assertContains(response, 'application/ld+json')
+        self.assertContains(response, '"@type":"LocalBusiness"')
+        self.assertContains(response, '"addressLocality":"Nairobi"')
+        self.assertContains(response, '"addressCountry":"KE"')
+        self.assertContains(response, '"areaServed":{"@type":"City","name":"Nairobi"}')
+        self.assertNotContains(response, 'streetAddress')
+
+    def test_product_detail_has_product_schema_offer_and_og_image(self):
+        response = self.client.get(self.product.get_absolute_url())
+        self.assertContains(response, '"@type":"Product"')
+        self.assertContains(response, '"priceCurrency":"KES"')
+        self.assertContains(response, '"price":"10.00"')
+        self.assertContains(response, 'https://schema.org/InStock')
+        self.assertContains(response, '<meta property="og:type" content="product">')
+        self.assertContains(response, 'property="og:image"')
+        self.assertContains(
+            response,
+            f'<link rel="canonical" href="http://testserver{self.product.get_absolute_url()}">',
+        )
+
+    def test_product_schema_escapes_script_tags_in_description(self):
+        self.product.description = 'Nice pipe </script><script>alert(1)</script>'
+        self.product.save()
+        response = self.client.get(self.product.get_absolute_url())
+        self.assertNotIn('</script><script>alert(1)', response.content.decode())
+        self.assertIn('\\u003c/script\\u003e', response.content.decode())
+
+    def test_private_and_search_pages_are_noindex(self):
+        self.client.post(reverse('age_gate'), {'confirm_age': 'yes'})
+        for url in (reverse('cart'), reverse('login'), reverse('register')):
+            response = self.client.get(url)
+            self.assertContains(response, '<meta name="robots" content="noindex')
+        response = self.client.get(reverse('product_list') + '?q=glass')
+        self.assertContains(
+            response, '<meta name="robots" content="noindex, follow">'
+        )
+
+    def test_search_crawler_can_read_products_without_age_gate(self):
+        crawler = Client(HTTP_USER_AGENT=(
+            'Mozilla/5.0 (compatible; Googlebot/2.1; '
+            '+http://www.google.com/bot.html)'
+        ))
+        response = crawler.get(reverse('product_list'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Glass Pipe')
+        detail = crawler.get(self.product.get_absolute_url())
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, 'Glass Pipe')
+        # Non-Googlebot POSTs still need the age gate session.
+        post = crawler.post(
+            reverse('add_to_cart', args=[self.product.slug]), {'quantity': 1}
+        )
+        self.assertEqual(post.status_code, 302)
+        self.assertTrue(post['Location'].startswith(reverse('age_gate')))
+
+    def test_robots_and_sitemap_are_public_without_age_gate(self):
+        for url in ('/robots.txt', '/sitemap.xml'):
+            response = Client().get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn('age-check', response.get('Location', ''))
+

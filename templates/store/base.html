@@ -6,7 +6,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#275c53">
   <meta name="csrf-token" content="{{ csrf_token }}">
-  <title>{% block title %}CLOUD9 KENYA | Elevated essentials{% endblock %}</title>
+  <title>{% block title %}{{ seo.title|default:"CLOUD9 KENYA | Elevated essentials" }}{% endblock %}</title>
+  <meta name="description" content="{{ seo.description }}">
+  <meta name="robots" content="{{ seo.robots }}">
+  {% if seo.canonical_url %}<link rel="canonical" href="{{ seo.canonical_url }}">{% endif %}
+  <meta property="og:site_name" content="cloud9.ke">
+  <meta property="og:locale" content="en_KE">
+  <meta property="og:type" content="{{ seo.og_type }}">
+  <meta property="og:title" content="{{ seo.og_title }}">
+  <meta property="og:description" content="{{ seo.description }}">
+  <meta property="og:url" content="{{ seo.canonical_url }}">
+  {% if seo.image_url %}<meta property="og:image" content="{{ seo.image_url }}">{% endif %}
+  <meta name="twitter:card" content="{{ seo.twitter_card }}">
+  <meta name="twitter:title" content="{{ seo.og_title }}">
+  <meta name="twitter:description" content="{{ seo.description }}">
+  {% if seo.image_url %}<meta name="twitter:image" content="{{ seo.image_url }}">{% endif %}
+  {% if seo.jsonld %}<script type="application/ld+json">{{ seo.jsonld|safe }}</script>{% endif %}
   <link rel="icon" href="{% static 'store/favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'store/style.css' %}?v=29">
   {% block extra_css %}{% endblock %}

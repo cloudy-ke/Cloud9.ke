@@ -19,11 +19,20 @@ Remind the user before wrapping up the deployment.
 
 ## Notes for this project
 
-- `robots.txt` and an XML sitemap are not implemented yet — add them before
-  submitting to Google Search Console / Bing Webmaster Tools.
-- Search Console needs the custom domain live (`https://cloud9ke.qd.je`).
+- Site now serves `/robots.txt`, `/sitemap.xml`, meta descriptions, canonical
+  URLs, Open Graph/Twitter tags, and LocalBusiness/WebSite JSON-LD (plus
+  Product JSON-LD on product pages). Still to do: submit the sitemap in
+  Google Search Console and Bing Webmaster Tools after the custom domain is
+  live, and add service-area landing pages later.
+- `robots.txt` allows search and AI crawlers but disallows cart, checkout,
+  account, admin, health and age-check URLs. Verified-ish search crawler user
+  agents (Googlebot, Bingbot, DuckDuckBot, InspectionTool) can read public
+  GET pages without the age gate; cart/order actions still require the age
+  session. For strict verification, add reverse-DNS checks later.
 - Analytics/Clarity scripts need to respect the app's CSP/security headers.
 - Service-area landing pages depend on the final list of services and areas.
+- LocalBusiness JSON-LD uses Nairobi locality/country and areaServed Nairobi
+  (no street address); keep it updated if a real pickup address is published.
 
 ## Google Maps / local SEO tools (reel reminder)
 

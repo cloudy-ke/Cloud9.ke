@@ -68,6 +68,7 @@ INSTALLED_APPS = [
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
+    'django.contrib.sitemaps',
     'django.contrib.staticfiles',
     'store',
 ]
@@ -152,6 +153,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'store.context_processors.cart_count',
                 'store.context_processors.site_info',
+                'store.seo.seo_context',
             ],
         },
     },

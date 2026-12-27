@@ -11,12 +11,12 @@ from django.contrib.auth.models import User
 from django.contrib.auth.views import LoginView, redirect_to_login
 from django.db import connection, transaction
 from django.db.models import Q, Sum
-from django.http import Http404, HttpResponseForbidden, JsonResponse
+from django.http import Http404, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from .cart import get_cart, save_cart
 from .forms import (
@@ -37,20 +37,67 @@ from .models import (
     Profile,
 )
 from .notifications import notify_new_order, whatsapp_alerts_configured
+from .seo import product_seo
 
 logger = logging.getLogger(__name__)
 DELETED_ACCOUNT_USERNAME = 'deleted-account'
+
+# Google recommends serving age-gated content to verified search crawlers
+# without the gate so pages can be indexed. Only safe content reads are
+# allowed through here; cart/order actions still require the age session.
+SEARCH_CRAWLER_UA_MARKERS = (
+    'googlebot',
+    'google-inspectiontool',
+    'bingbot',
+    'duckduckbot',
+)
+
+
+def _is_search_crawler(request):
+    if request.method not in ('GET', 'HEAD'):
+        return False
+    user_agent = request.META.get('HTTP_USER_AGENT', '').lower()
+    return any(marker in user_agent for marker in SEARCH_CRAWLER_UA_MARKERS)
 
 
 def age_verified(view_func):
     @wraps(view_func)
     def wrapper(request, *args, **kwargs):
+        if _is_search_crawler(request):
+            return view_func(request, *args, **kwargs)
         if not request.session.get('age_verified'):
             gate = reverse('age_gate')
             return redirect(gate + '?' + urlencode({'next': request.get_full_path()}))
         return view_func(request, *args, **kwargs)
 
     return wrapper
+
+
+@require_GET
+def robots_txt(request):
+    sitemap_url = request.build_absolute_uri(reverse('sitemap'))
+    lines = [
+        'User-agent: *',
+        'Allow: /',
+        'Disallow: /admin/',
+        'Disallow: /admin-panel/',
+        'Disallow: /age-check/',
+        'Disallow: /cart/',
+        'Disallow: /checkout/',
+        'Disallow: /health/',
+        'Disallow: /login/',
+        'Disallow: /logout/',
+        'Disallow: /orders/',
+        'Disallow: /password-reset/',
+        'Disallow: /profile/',
+        'Disallow: /register/',
+        '',
+        f'Sitemap: {sitemap_url}',
+        '',
+    ]
+    return HttpResponse(
+        '\n'.join(lines), content_type='text/plain; charset=utf-8'
+    )
 
 
 def staff_required(view_func):
@@ -134,6 +181,7 @@ def product_detail(request, slug):
     return render(request, 'store/product_detail.html', {
         'product': product,
         'related_products': related,
+        'seo': product_seo(request, product),
     })
 
 
