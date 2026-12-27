@@ -205,7 +205,9 @@
     };
     paint();
     button.setAttribute('aria-label', 'Save item');
-    button.addEventListener('click', () => {
+    button.addEventListener('click', (event) => {
+      // Keep the card-art click handler from opening the product preview.
+      event.stopPropagation();
       if (saved.has(id)) saved.delete(id); else saved.add(id);
       localStorage.setItem(SAVED_KEY, JSON.stringify(Array.from(saved)));
       paint();
@@ -247,8 +249,12 @@
 
   $$('.card-art[data-url]').forEach((art) => {
     const go = () => { window.location.href = art.dataset.url; };
-    art.addEventListener('click', go);
+    art.addEventListener('click', (event) => {
+      if (event.target.closest('button, a, [data-save], .tool')) return;
+      go();
+    });
     art.addEventListener('keydown', (event) => {
+      if (event.target !== art) return;
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         go();
@@ -366,6 +372,29 @@
     lightbox?.addEventListener('click', (event) => {
       if (event.target === lightbox) closeLightbox();
     });
+
+    // Swipe left/right on the full-screen product photo preview.
+    let swipeStartX = 0;
+    let swipeStartY = 0;
+    let swipeTracking = false;
+    lightbox?.addEventListener('touchstart', (event) => {
+      if (event.touches.length !== 1 || images.length < 2) return;
+      swipeStartX = event.touches[0].clientX;
+      swipeStartY = event.touches[0].clientY;
+      swipeTracking = true;
+    }, { passive: true });
+    lightbox?.addEventListener('touchcancel', () => { swipeTracking = false; }, { passive: true });
+    lightbox?.addEventListener('touchend', (event) => {
+      if (!swipeTracking) return;
+      swipeTracking = false;
+      const touch = event.changedTouches[0];
+      if (!touch) return;
+      const dx = touch.clientX - swipeStartX;
+      const dy = touch.clientY - swipeStartY;
+      if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
+      lightboxIndex = (lightboxIndex + (dx < 0 ? 1 : -1) + images.length) % images.length;
+      renderLightbox();
+    }, { passive: true });
     document.addEventListener('keydown', (event) => {
       if (!lightbox?.classList.contains('open')) return;
       if (event.key === 'ArrowLeft') {
