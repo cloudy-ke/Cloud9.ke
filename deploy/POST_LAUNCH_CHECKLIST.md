@@ -60,6 +60,7 @@ Notes for this project:
   accessories or CBD; check the profile approval result before relying on it.
 - Keep name, phone (WhatsApp `+254143438890`) and website (`https://cloud9ke.qd.je`)
   identical everywhere.
-- Site still needs LocalBusiness/Organization JSON-LD, meta descriptions,
-  canonical/OG tags, `robots.txt` and `sitemap.xml` before the directory and
-  tools audits are useful.
+- Site-side SEO basics are live: LocalBusiness/WebSite/Product JSON-LD, meta
+  descriptions, canonical/Open Graph tags, `robots.txt` and `sitemap.xml`.
+  Submit the sitemap in Search Console/Bing Webmaster Tools after the custom
+  domain is connected.
