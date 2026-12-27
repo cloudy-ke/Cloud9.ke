@@ -42,6 +42,12 @@ class ShopTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Glass Pipe')
 
+    def test_seeded_catalog_is_visible(self):
+        response = self.client.get(reverse('product_list'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Rolling Tray')
+        self.assertContains(response, 'store/products/rolling_tray/rolling_tray.jpeg')
+
     def test_checkout_creates_order_and_reduces_stock(self):
         User.objects.create_user('buyer', password='testpass123')
         self.client.login(username='buyer', password='testpass123')
