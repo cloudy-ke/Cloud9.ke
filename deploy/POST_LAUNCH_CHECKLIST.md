@@ -24,3 +24,33 @@ Remind the user before wrapping up the deployment.
 - Search Console needs the custom domain live (`https://cloud9ke.qd.je`).
 - Analytics/Clarity scripts need to respect the app's CSP/security headers.
 - Service-area landing pages depend on the final list of services and areas.
+
+## Google Maps / local SEO tools (reel reminder)
+
+Source: https://www.instagram.com/reel/DhBtXieRjtn/
+(@parkerpeakceo — "Free seo tools for you! / Free SEO tools for Google Maps").
+These build on checklist item 6 (Google Business Profile).
+
+- [ ] Create and verify the Google Business Profile first — all three tools
+  audit or research Google Maps listings, so they need a live profile.
+- [ ] **PlePer** (free Chrome extension; paid monitoring optional) — shows
+  competitors' primary/secondary categories, reviews, attributes and listing
+  IDs on Google Maps; use it to choose an accurate primary category.
+- [ ] **GMB Everywhere** (free Chrome extension; limited free actions per
+  month) — competitor category view plus Basic Audit, Review Audit, Post
+  Audit, Teleport rank check and Local Scan.
+- [ ] **BrightLocal** (14-day free trial; `brightlocal.com` free standalone
+  tools) — Local Search Grid, GBP audit, citation check, review link
+  generator.
+
+Notes for this project:
+- CLOUD9 KENYA is a Nairobi delivery/pickup shop with no public storefront
+  address, so the profile would likely be a service-area business (hide the
+  address, list Nairobi and surrounding areas). Confirm with the owner.
+- Google may reject or restrict profiles that sell adult products, smoking
+  accessories or CBD; check the profile approval result before relying on it.
+- Keep name, phone (WhatsApp `+254143438890`) and website (`https://cloud9ke.qd.je`)
+  identical everywhere.
+- Site still needs LocalBusiness/Organization JSON-LD, meta descriptions,
+  canonical/OG tags, `robots.txt` and `sitemap.xml` before the directory and
+  tools audits are useful.
