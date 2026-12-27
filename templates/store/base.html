@@ -8,7 +8,7 @@
   <meta name="csrf-token" content="{{ csrf_token }}">
   <title>{% block title %}CLOUD9 KENYA | Elevated essentials{% endblock %}</title>
   <link rel="icon" href="{% static 'store/favicon.svg' %}" type="image/svg+xml">
-  <link rel="stylesheet" href="{% static 'store/style.css' %}?v=28">
+  <link rel="stylesheet" href="{% static 'store/style.css' %}?v=29">
   {% block extra_css %}{% endblock %}
   <script src="{% static 'store/app.js' %}?v=20" defer></script>
 </head>
@@ -18,7 +18,7 @@
       <span class="brand-mark" aria-hidden="true">
         <img src="{% static 'store/brand/cloud9-logo.webp' %}" alt="" width="96" height="45">
       </span>
-      cloud9<span class="brand-tld">.ke</span>
+      <span class="brand-word">cloud9<span class="brand-tld">.ke</span></span>
     </a>
     <nav class="nav">
       <a href="{% url 'product_list' %}">Shop</a>
@@ -58,7 +58,7 @@
   <footer class="footer">
     <div class="footer-top">
       <div class="footer-brand-block">
-        <a class="footer-brand" href="{% url 'product_list' %}"><img class="footer-logo" src="{% static 'store/brand/cloud9-logo.webp' %}" alt="" width="96" height="45"> cloud9<span>.ke</span></a>
+        <a class="footer-brand" href="{% url 'product_list' %}"><img class="footer-logo" src="{% static 'store/brand/cloud9-logo.webp' %}" alt="" width="96" height="45"> <span class="footer-word">cloud9<span class="brand-tld">.ke</span></span></a>
         <p>Curated essentials for the elevated lifestyle. 📍 Nairobi, Kenya.</p>
       </div>
       <nav class="footer-links" aria-label="Information and policies">

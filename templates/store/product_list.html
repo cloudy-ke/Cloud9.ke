@@ -72,7 +72,6 @@
             {% if product.badge %}<span class="card-badge">{{ product.badge }}</span>{% endif %}
             <div class="card-tools">
               <button type="button" class="tool card-like" data-save="{{ product.pk }}" aria-label="Save {{ product.name }}" title="Like {{ product.name }}">♡</button>
-              <a class="tool" href="{{ product.get_absolute_url }}" aria-label="View {{ product.name }}">↗</a>
             </div>
           </div>
           <div class="card-body">

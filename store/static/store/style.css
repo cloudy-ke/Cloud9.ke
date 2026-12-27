@@ -98,7 +98,7 @@ a:hover { color: var(--accent-2); }
 }
 .brand-mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .brand-sub { color: var(--accent-2); font: 600 .72rem var(--font-body); letter-spacing: 1.4px; text-transform: uppercase; margin-left: 2px; }
-.brand-tld { color: var(--accent-2); font: 700 .88rem var(--font-body); letter-spacing: .1px; margin-left: 1px; }
+.brand-tld { color: var(--accent-2); font: 700 .88rem var(--font-body); letter-spacing: .1px; margin-left: 0; }
 
 .nav { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .nav a, .nav button { color: var(--muted); font: 500 .88rem var(--font-body); padding: 8px 12px; border-radius: 8px; }
@@ -626,7 +626,7 @@ form.stack input:focus, form.stack textarea:focus, .search-bar input:focus { out
 .footer-brand-block p { margin: 6px 0 0; font-size: .76rem; }
 .footer-brand { color: var(--accent); font: 700 1rem var(--font-body); display: inline-flex; align-items: center; gap: 5px; }
 .footer-logo { height: 24px; width: auto; border-radius: 4px; background: #050505; padding: 2px 3px; }
-.footer-brand span { color: var(--accent-2); font-size: .8rem; letter-spacing: .1px; }
+.footer-brand .brand-tld { color: var(--accent-2); font-size: .8rem; letter-spacing: .1px; }
 .footer-links { display: flex; flex-wrap: wrap; gap: 6px 18px; max-width: 480px; }
 .footer-links a { color: var(--muted); font-size: .76rem; }
 .footer-links a:hover { color: var(--accent); }
