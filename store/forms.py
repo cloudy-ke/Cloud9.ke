@@ -42,9 +42,11 @@ class LoginThrottleMixin:
             'autocapitalize': 'none',
             'spellcheck': 'false',
         })
+        self.fields['username'].error_messages['required'] = 'Enter your username.'
         self.fields['password'].widget.attrs.update({
             'autocomplete': 'current-password',
         })
+        self.fields['password'].error_messages['required'] = 'Enter your password.'
 
     def clean(self):
         username = (
@@ -72,6 +74,14 @@ class LoginThrottleMixin:
 class ThrottledAuthenticationForm(LoginThrottleMixin, AuthenticationForm):
     """Customer sign-in with lockout protection."""
 
+    error_messages = {
+        **AuthenticationForm.error_messages,
+        'invalid_login': (
+            'That username and password do not match. Check them for '
+            'typos and try again.'
+        ),
+    }
+
 
 class ThrottledAdminAuthenticationForm(
     LoginThrottleMixin, AdminAuthenticationForm
@@ -84,16 +94,43 @@ class RegisterForm(UserCreationForm):
     confirm_age = forms.BooleanField(
         required=True,
         label='I confirm I am 21 or older',
+        error_messages={
+            'required': (
+                'Please confirm that you are 21 or older to create an account.'
+            ),
+        },
     )
+    error_messages = {
+        **UserCreationForm.error_messages,
+        'password_mismatch': (
+            'The two passwords do not match. Enter the same password in '
+            'both fields.'
+        ),
+    }
 
     class Meta:
         model = User
         fields = ('username', 'email', 'password1', 'password2')
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['username'].error_messages.update({
+            'required': 'Choose a username.',
+            'unique': 'That username is already taken. Choose another one.',
+        })
+        self.fields['password1'].error_messages['required'] = (
+            'Choose a password.'
+        )
+        self.fields['password2'].error_messages['required'] = (
+            'Enter the same password again to confirm it.'
+        )
+
     def clean_username(self):
         username = (self.cleaned_data.get('username') or '').strip()
         if username.lower() == 'deleted-account':
-            raise ValidationError('That username is reserved.')
+            raise ValidationError(
+                'That username is reserved. Choose another one.'
+            )
         return username
 
 
@@ -150,6 +187,9 @@ class DeleteAccountForm(forms.Form):
     password = forms.CharField(
         label='Current password',
         widget=forms.PasswordInput(attrs={'autocomplete': 'current-password'}),
+        error_messages={
+            'required': 'Enter your current password to confirm this request.',
+        },
     )
     reason = forms.CharField(
         required=False,
@@ -163,6 +203,11 @@ class DeleteAccountForm(forms.Form):
     confirm = forms.BooleanField(
         required=True,
         label='I understand this will be sent to an admin for approval.',
+        error_messages={
+            'required': (
+                'Tick the box to confirm an admin will review your request.'
+            ),
+        },
     )
 
     def __init__(self, user, *args, **kwargs):
@@ -172,16 +217,31 @@ class DeleteAccountForm(forms.Form):
     def clean_password(self):
         password = self.cleaned_data.get('password') or ''
         if not self.user.check_password(password):
-            raise ValidationError('That password is not correct.')
+            raise ValidationError(
+                'That password is not correct. Enter your current account '
+                'password.'
+            )
         return password
 
 
 class CheckoutForm(forms.Form):
-    customer_name = forms.CharField(max_length=120, label='Full name')
+    customer_name = forms.CharField(
+        max_length=120,
+        label='Full name',
+        error_messages={
+            'required': 'Enter the name we should use for this order.',
+        },
+    )
     shipping_address = forms.CharField(
         max_length=500,
         widget=forms.Textarea(attrs={'rows': 3}),
         label='Contact / pickup address',
+        error_messages={
+            'required': (
+                'Add a delivery address or pickup point so we can arrange '
+                'your order.'
+            ),
+        },
     )
     notes = forms.CharField(
         required=False,

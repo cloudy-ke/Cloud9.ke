@@ -7,6 +7,7 @@
   <div class="section-head"><h1>Your cart</h1></div>
 
   {% if items %}
+    {% include 'store/partials/checkout_steps.html' %}
     <div class="panel table-wrap">
       <table>
         <thead>
@@ -65,7 +66,7 @@
   {% else %}
     <div class="panel">
       <h2>Your cart is empty.</h2>
-      <p class="muted">Add something from the shop to get started.</p>
+      <p class="muted">Add something from the shop to get started. Your bag is saved as you browse.</p>
       <a class="button" href="{% url 'product_list' %}">Browse products</a>
     </div>
   {% endif %}

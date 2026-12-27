@@ -903,3 +903,75 @@ class ShopTests(TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertNotIn('age-check', response.get('Location', ''))
 
+    def test_checkout_shows_progress_steps_from_bag_to_whatsapp(self):
+        User.objects.create_user('stepper', password='testpass123')
+        self.client.login(username='stepper', password='testpass123')
+        self.client.post(
+            reverse('add_to_cart', args=[self.product.slug]), {'quantity': 1}
+        )
+
+        cart = self.client.get(reverse('cart'))
+        self.assertContains(cart, 'checkout-steps')
+        self.assertContains(cart, 'aria-current="step"')
+        self.assertContains(cart, 'cs-label">Bag<', html=False)
+
+        details = self.client.get(reverse('checkout'))
+        self.assertContains(details, 'checkout-steps')
+        self.assertContains(details, 'cs-label">Your details<', html=False)
+
+        response = self.client.post(reverse('checkout'), {
+            'customer_name': 'Step Tester',
+            'shipping_address': 'Nairobi',
+        })
+        order = Order.objects.get()
+        self.assertRedirects(
+            response, reverse('whatsapp_checkout', args=[order.pk])
+        )
+        final = self.client.get(
+            reverse('whatsapp_checkout', args=[order.pk])
+        )
+        self.assertContains(final, 'checkout-steps')
+        self.assertContains(final, 'cs-label">WhatsApp<', html=False)
+
+    def test_sold_out_product_explains_disabled_button_and_offers_whatsapp(self):
+        self.product.stock = 0
+        self.product.save()
+
+        listing = self.client.get(reverse('product_list'))
+        self.assertContains(listing, 'aria-label="Glass Pipe is sold out"')
+        self.assertContains(listing, 'title="Sold out — message us on WhatsApp to ask about restocks"')
+        self.assertContains(listing, 'Sold out')
+
+        detail = self.client.get(self.product.get_absolute_url())
+        self.assertContains(detail, "Ask when it's back")
+        self.assertContains(detail, 'wa.me')
+
+    def test_form_errors_explain_how_to_fix_them(self):
+        register = self.client.post(reverse('register'), {
+            'username': 'newcustomer',
+            'email': '',
+            'password1': 'Cloud9Strong!2026',
+            'password2': 'DifferentPass!2026',
+        })
+        self.assertEqual(register.status_code, 200)
+        self.assertContains(register, 'Please fix the highlighted fields')
+        self.assertContains(register, 'The two passwords do not match')
+        self.assertContains(
+            register,
+            'Please confirm that you are 21 or older to create an account.',
+        )
+
+        User.objects.create_user('logincheck', password='testpass123')
+        login = self.client.post(reverse('login'), {
+            'username': 'logincheck',
+            'password': 'wrong-password',
+        })
+        self.assertContains(login, 'That username and password do not match')
+
+    def test_listing_empty_state_can_clear_search_and_filters(self):
+        response = self.client.get(reverse('product_list'))
+        self.assertContains(response, 'id="clearFilters"')
+        self.assertContains(response, 'id="savedChip" aria-pressed="false"', html=False)
+        self.assertContains(response, 'Clear search &amp; filters', html=False)
+        self.assertContains(response, 'No matches here.')
+

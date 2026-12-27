@@ -44,11 +44,11 @@
     </div>
 
     <div class="filters" data-reveal>
-      <a class="chip {% if not active_category %}active{% endif %}" href="{% url 'product_list' %}" data-append-query>All</a>
+      <a class="chip {% if not active_category %}active{% endif %}" href="{% url 'product_list' %}" data-append-query{% if not active_category %} aria-current="page"{% endif %}>All</a>
       {% for category in categories %}
-        <a class="chip {% if active_category == category.slug %}active{% endif %}" href="{{ category.get_absolute_url }}" data-append-query>{{ category.name }}</a>
+        <a class="chip {% if active_category == category.slug %}active{% endif %}" href="{{ category.get_absolute_url }}" data-append-query{% if active_category == category.slug %} aria-current="page"{% endif %}>{{ category.name }}</a>
       {% endfor %}
-      <button type="button" class="chip" id="savedChip">♥ Saved</button>
+      <button type="button" class="chip" id="savedChip" aria-pressed="false">♥ Saved</button>
     </div>
 
     <form class="search-bar" id="productSearchForm" role="search" data-reveal>
@@ -86,17 +86,23 @@
             </div>
             <div class="card-actions">
               <a class="button secondary" href="{{ product.get_absolute_url }}">View product</a>
-              <button type="button" class="button quick-add" data-add-url="{% url 'add_to_cart' product.slug %}" {% if not product.in_stock %}disabled{% endif %}>
-                {% if product.in_stock %}⚡ Quick add{% else %}Unavailable{% endif %}
+              <button type="button" class="button quick-add" data-add-url="{% url 'add_to_cart' product.slug %}" {% if not product.in_stock %}disabled title="Sold out — message us on WhatsApp to ask about restocks" aria-label="{{ product.name }} is sold out"{% endif %}>
+                {% if product.in_stock %}⚡ Quick add{% else %}Sold out{% endif %}
               </button>
             </div>
           </div>
         </article>
       {% empty %}
-        <div class="panel">No products found. Try another search or category.</div>
+        <div class="panel empty-state">
+          <p><strong>No products match this view.</strong> Try a different search or category, or browse everything in the shop.</p>
+          <a class="button secondary small" href="{% url 'product_list' %}">View all products</a>
+        </div>
       {% endfor %}
     </div>
-    <div class="panel" id="liveEmpty" hidden style="margin-top:18px;">No matches in this view. Try clearing the search or saved filter.</div>
+    <div class="panel empty-state" id="liveEmpty" hidden style="margin-top:18px;">
+      <p><strong>No matches here.</strong> Try a shorter search, clear the saved filter, or browse the full collection.</p>
+      <button type="button" class="button secondary small" id="clearFilters">Clear search &amp; filters</button>
+    </div>
   </div>
 
   <div class="section-head" data-reveal>

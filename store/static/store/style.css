@@ -130,6 +130,22 @@ a:hover { color: var(--accent-2); }
 .theme-toggle:hover { color: #26332f; }
 .link-button { background: none; border: 0; color: var(--muted); font: inherit; cursor: pointer; padding: 8px 12px; }
 .link-button:hover { color: var(--accent); }
+button:disabled, .button[aria-disabled='true'] { opacity: .58; cursor: not-allowed; transform: none; }
+button:disabled:hover, .button[aria-disabled='true']:hover { background: var(--surface-2); border-color: var(--line); color: var(--muted); transform: none; }
+.quick-add:disabled { background: var(--surface-2); border-color: var(--line); color: var(--muted); }
+.quick-add:disabled:hover { background: var(--surface-2); border-color: var(--line); color: var(--muted); }
+.empty-state p { margin: 0 0 12px; }
+.checkout-steps { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 18px; padding: 0; font: 600 .78rem var(--font-body); }
+.checkout-steps li { display: flex; align-items: center; gap: 7px; color: var(--muted); }
+.checkout-steps li:not(:last-child)::after { content: ''; width: 26px; height: 2px; border-radius: 2px; background: var(--line); }
+.checkout-steps li.done::after { background: var(--accent); }
+.checkout-steps .cs-dot { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); font-size: .72rem; }
+.checkout-steps li.current { color: var(--text); }
+.checkout-steps li.current .cs-dot { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.checkout-steps li.done { color: var(--accent); }
+.checkout-steps li.done .cs-dot { border-color: var(--accent); background: var(--surface-2); color: var(--accent); }
+form.stack .form-alert { margin-bottom: 0; }
+.detail-copy > .ask-button { margin-top: 8px; }
 
 .messages { position: fixed; top: 78px; right: 18px; z-index: 70; width: min(340px, calc(100vw - 36px)); }
 .message { padding: 12px 15px; margin-bottom: 9px; border-radius: 8px; background: var(--surface); border-left: 4px solid var(--accent); box-shadow: var(--shadow); font-size: .86rem; animation: slideIn .24s ease both; }
@@ -472,7 +488,7 @@ form.stack input:focus, form.stack textarea:focus, .search-bar input:focus { out
 .info-hero::after { content: '☁'; position: absolute; right: 26px; bottom: -70px; font-size: 12rem; line-height: 1; color: rgba(255, 255, 255, .055); pointer-events: none; }
 .info-hero > * { position: relative; z-index: 1; }
 .info-hero h1 { margin: 0 0 10px; font-size: clamp(1.9rem, 5.5vw, 3rem); line-height: 1.1; color: #fff; max-width: 760px; }
-.info-hero p { margin: 0; max-width: 700px; color: rgba(255, 255, 255, .82); font-size: .96rem; }
+.info-hero p { margin: 0; max-width: 60ch; color: rgba(255, 255, 255, .82); font-size: .96rem; }
 
 .info-shell { display: grid; grid-template-columns: minmax(190px, 230px) minmax(0, 1fr); gap: 22px; align-items: start; }
 .info-nav {
@@ -493,6 +509,7 @@ form.stack input:focus, form.stack textarea:focus, .search-bar input:focus { out
 .info-nav a:hover { background: var(--surface-2); color: var(--accent); }
 .info-nav a.active { background: var(--accent); color: var(--on-accent); }
 .info-content { min-width: 0; }
+.info-content p, .info-content li { max-width: 66ch; }
 .info-panel h2 { font-size: 1.25rem; }
 .info-panel p:last-child, .info-panel ul:last-child { margin-bottom: 0; }
 

@@ -7,6 +7,34 @@
 
   const THEME_KEY = 'cloud9-theme';
   const SAVED_KEY = 'cloud9-saved';
+  const SCROLL_KEY = 'cloud9-scroll';
+
+  // Preserve position when a form posts back to the same page (cart updates,
+  // profile saves, validation errors) so people do not lose their place.
+  try {
+    const remembered = JSON.parse(sessionStorage.getItem(SCROLL_KEY) || 'null');
+    sessionStorage.removeItem(SCROLL_KEY);
+    if (
+      remembered
+      && remembered.path === window.location.pathname + window.location.search
+      && Date.now() - remembered.at < 15000
+    ) {
+      window.requestAnimationFrame(() => window.scrollTo(0, remembered.y));
+    }
+  } catch (error) { /* sessionStorage unavailable */ }
+
+  document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    if (form.method && form.method.toLowerCase() !== 'post') return;
+    try {
+      sessionStorage.setItem(SCROLL_KEY, JSON.stringify({
+        path: window.location.pathname + window.location.search,
+        y: window.scrollY,
+        at: Date.now(),
+      }));
+    } catch (error) { /* sessionStorage unavailable */ }
+  });
 
   const root = document.documentElement;
   const storedTheme = localStorage.getItem(THEME_KEY);
@@ -199,6 +227,7 @@
     const label = $('.like-label', button);
     const paint = () => {
       button.classList.toggle('saved', saved.has(id));
+      button.setAttribute('aria-pressed', saved.has(id) ? 'true' : 'false');
       if (icon) icon.textContent = saved.has(id) ? '♥' : '♡';
       if (label) label.textContent = saved.has(id) ? 'Liked' : 'Like';
       if (!icon) button.textContent = saved.has(id) ? '♥' : '♡';
@@ -220,6 +249,7 @@
   savedChip?.addEventListener('click', () => {
     savedOnly = !savedOnly;
     savedChip.classList.toggle('active', savedOnly);
+    savedChip.setAttribute('aria-pressed', savedOnly ? 'true' : 'false');
     savedChip.textContent = savedOnly ? '♥ Saved only' : '♥ Saved';
     applyFilters();
   });
@@ -228,6 +258,17 @@
   const searchForm = $('#productSearchForm');
   searchForm?.addEventListener('submit', (event) => event.preventDefault());
   searchInput?.addEventListener('input', applyFilters);
+
+  const clearFilters = $('#clearFilters');
+  clearFilters?.addEventListener('click', () => {
+    if (searchInput) searchInput.value = '';
+    savedOnly = false;
+    savedChip?.classList.remove('active');
+    savedChip?.setAttribute('aria-pressed', 'false');
+    if (savedChip) savedChip.textContent = '♥ Saved';
+    applyFilters();
+    searchInput?.focus();
+  });
 
   function applyFilters() {
     const query = (searchInput?.value || '').trim().toLowerCase();
@@ -330,7 +371,10 @@
       if (!images.length) return;
       current = (index + images.length) % images.length;
       if (hero) hero.src = images[current];
-      thumbs.forEach((thumb, i) => thumb.classList.toggle('active', i === current));
+      thumbs.forEach((thumb, i) => {
+        thumb.classList.toggle('active', i === current);
+        thumb.setAttribute('aria-pressed', i === current ? 'true' : 'false');
+      });
     }
 
     thumbs.forEach((thumb) => thumb.addEventListener('click', () => paint(Number(thumb.dataset.galleryIndex))));

@@ -341,7 +341,9 @@ def cart_panel(request):
 @age_verified
 def cart_view(request):
     items, total = _cart_items(request.session)
-    return render(request, 'store/cart.html', {'items': items, 'total': total})
+    return render(request, 'store/cart.html', {
+        'items': items, 'total': total, 'checkout_step': 1,
+    })
 
 
 @login_required
@@ -401,7 +403,9 @@ def checkout(request):
             'shipping_address': user_profile.address if user_profile else '',
         })
 
-    return render(request, 'store/checkout.html', {'form': form, 'items': items, 'total': total})
+    return render(request, 'store/checkout.html', {
+        'form': form, 'items': items, 'total': total, 'checkout_step': 2,
+    })
 
 
 @login_required
@@ -415,6 +419,7 @@ def whatsapp_checkout(request, pk):
         'order': order,
         'whatsapp_url': whatsapp_url,
         'whatsapp_message': whatsapp_message,
+        'checkout_step': 3,
     })
 
 

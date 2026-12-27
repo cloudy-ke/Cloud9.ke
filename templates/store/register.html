@@ -8,6 +8,7 @@
     <p class="muted">One account for checkout and order history.</p>
     <form class="stack" method="post" style="margin: 0 auto; text-align: left;">
       {% csrf_token %}
+      {% include 'store/partials/form_errors.html' with form=form %}
       {% for field in form %}
         <div>
           {% if field.field.widget.input_type == 'checkbox' %}

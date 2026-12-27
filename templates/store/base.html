@@ -23,9 +23,9 @@
   {% if seo.image_url %}<meta name="twitter:image" content="{{ seo.image_url }}">{% endif %}
   {% if seo.jsonld %}<script type="application/ld+json">{{ seo.jsonld|safe }}</script>{% endif %}
   <link rel="icon" href="{% static 'store/favicon.svg' %}" type="image/svg+xml">
-  <link rel="stylesheet" href="{% static 'store/style.css' %}?v=29">
+  <link rel="stylesheet" href="{% static 'store/style.css' %}?v=30">
   {% block extra_css %}{% endblock %}
-  <script src="{% static 'store/app.js' %}?v=21" defer></script>
+  <script src="{% static 'store/app.js' %}?v=22" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -118,11 +118,11 @@
   <button type="button" class="icon-button scroll-top" id="scrollTop" aria-label="Back to top">↑</button>
 
   <nav class="bottom-nav" id="bottomNav">
-    <a href="{% url 'product_list' %}" class="{% if request.resolver_match.url_name == 'product_list' %}active{% endif %}"><span>🏠</span>Shop</a>
+    <a href="{% url 'product_list' %}" class="{% if request.resolver_match.url_name == 'product_list' %}active{% endif %}"{% if request.resolver_match.url_name == 'product_list' %} aria-current="page"{% endif %}><span>🏠</span>Shop</a>
     <a href="#" id="cartIcon"><span>🛍️</span>Bag <span class="badge" id="bottomNavCount">{{ cart_count }}</span></a>
     <a href="{% url 'order_list' %}"><span>📦</span>Orders</a>
     {% if user.is_staff %}<a href="{% url 'admin_dashboard' %}"><span>⚙️</span>Admin</a>{% endif %}
-    <a href="{% if user.is_authenticated %}{% url 'profile' %}{% else %}{% url 'login' %}{% endif %}" class="{% if request.resolver_match.url_name == 'profile' %}active{% endif %}"><span>👤</span>{% if user.is_authenticated %}You{% else %}Login{% endif %}</a>
+    <a href="{% if user.is_authenticated %}{% url 'profile' %}{% else %}{% url 'login' %}{% endif %}" class="{% if request.resolver_match.url_name == 'profile' %}active{% endif %}"{% if request.resolver_match.url_name == 'profile' %} aria-current="page"{% endif %}><span>👤</span>{% if user.is_authenticated %}You{% else %}Login{% endif %}</a>
   </nav>
   {% block extra_js %}{% endblock %}
 </body>

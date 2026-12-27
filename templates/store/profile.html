@@ -26,7 +26,7 @@
       <a class="button secondary" href="{% url 'password_change' %}">Change password</a>
       <form class="profile-logout" method="post" action="{% url 'logout' %}">
         {% csrf_token %}
-        <button type="submit" class="button danger small">Log out</button>
+        <button type="submit" class="button secondary small">Log out</button>
       </form>
     </aside>
 
@@ -35,6 +35,12 @@
       <p class="muted">Keep this up to date so we can reach you about your orders.</p>
       <form class="stack profile-form" method="post" enctype="multipart/form-data">
         {% csrf_token %}
+        {% if user_form.errors or profile_form.errors %}
+          <div class="notice form-alert" role="alert">
+            <strong>Please fix the highlighted fields</strong>
+            <p>Check the notes in red below, update the fields, then save again.</p>
+          </div>
+        {% endif %}
         <div class="form-section">
           <h3>Personal</h3>
           <div class="form-grid">

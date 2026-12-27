@@ -4,6 +4,7 @@
 
 {% block content %}
   <div class="section-head"><h1>Checkout</h1></div>
+  {% include 'store/partials/checkout_steps.html' %}
 
   <div class="panel wa-note">
     <strong>💬 Orders are confirmed on WhatsApp.</strong>
@@ -30,6 +31,7 @@
     <h2>Your details</h2>
     <form class="stack" method="post">
       {% csrf_token %}
+      {% include 'store/partials/form_errors.html' with form=form %}
       {% for field in form %}
         <div>
           <label for="{{ field.id_for_label }}">{{ field.label }}</label>
