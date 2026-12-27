@@ -8,8 +8,8 @@ from .models import (
     Product,
 )
 
-admin.site.site_header = 'CLOUD9 KENYA staff'
-admin.site.site_title = 'CLOUD9 KENYA admin'
+admin.site.site_header = 'cloud9.ke staff'
+admin.site.site_title = 'cloud9.ke admin'
 admin.site.index_title = 'Store administration'
 admin.site.site_url = '/'
 admin.site.login_form = ThrottledAdminAuthenticationForm

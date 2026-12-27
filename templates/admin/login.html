@@ -1,7 +1,7 @@
 {% extends "admin/base_site.html" %}
 {% load i18n static %}
 
-{% block title %}{% if form.errors %}{% translate "Error:" %} {% endif %}Staff sign in | CLOUD9 KENYA{% endblock %}
+{% block title %}{% if form.errors %}{% translate "Error:" %} {% endif %}Staff sign in | cloud9.ke{% endblock %}
 
 {% block extrastyle %}
   {{ block.super }}
@@ -19,7 +19,7 @@
 {% block content %}
 <div class="cloud9-admin-login">
   <section class="cloud9-admin-intro">
-    <span class="cloud9-kicker">CLOUD9 KENYA · staff</span>
+    <span class="cloud9-kicker">cloud9.ke · staff</span>
     <h1>Django administration</h1>
     <p>Full store controls live here: products, categories, orders and account deletion records.</p>
     <ul>
