@@ -8,7 +8,7 @@
   <meta name="csrf-token" content="{{ csrf_token }}">
   <title>{% block title %}CLOUD9 KENYA | Elevated essentials{% endblock %}</title>
   <link rel="icon" href="{% static 'store/favicon.svg' %}" type="image/svg+xml">
-  <link rel="stylesheet" href="{% static 'store/style.css' %}?v=27">
+  <link rel="stylesheet" href="{% static 'store/style.css' %}?v=28">
   {% block extra_css %}{% endblock %}
   <script src="{% static 'store/app.js' %}?v=20" defer></script>
 </head>
@@ -18,7 +18,7 @@
       <span class="brand-mark" aria-hidden="true">
         <img src="{% static 'store/brand/cloud9-logo.webp' %}" alt="" width="96" height="45">
       </span>
-      CLOUD9<span class="brand-sub">Kenya</span>
+      cloud9<span class="brand-tld">.ke</span>
     </a>
     <nav class="nav">
       <a href="{% url 'product_list' %}">Shop</a>
