@@ -6,7 +6,7 @@ from urllib.error import URLError
 from django.contrib.auth.models import User
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, RequestFactory, TestCase, override_settings
+from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from .models import (
@@ -1037,4 +1037,28 @@ class ShopTests(TestCase):
             '<image:loc>http://testserver/static/store/products/glass_pipe/side.webp</image:loc>',
             body,
         )
+
+
+class StorageTests(SimpleTestCase):
+    def test_cloudinary_url_is_cleaned_from_dashboard_copy_paste(self):
+        from .storage import _clean_cloudinary_url, _parse_cloudinary_url
+
+        variants = [
+            'cloudinary://key:secret@demo',
+            'CLOUDINARY_URL=cloudinary://key:secret@demo',
+            'CLOUDINARY_URL="cloudinary://key:secret@demo"',
+            "export CLOUDINARY_URL='cloudinary://key:secret@demo'",
+            '  cloudinary://key:secret@demo  ',
+        ]
+        for raw in variants:
+            with self.subTest(raw=raw):
+                self.assertEqual(
+                    _clean_cloudinary_url(raw),
+                    'cloudinary://key:secret@demo',
+                )
+                parsed = _parse_cloudinary_url(raw)
+                self.assertEqual(parsed.scheme, 'cloudinary')
+                self.assertEqual(parsed.hostname, 'demo')
+                self.assertEqual(parsed.username, 'key')
+                self.assertEqual(parsed.password, 'secret')
 

@@ -20,8 +20,20 @@ from django.core.files.storage import Storage
 from django.utils.deconstruct import deconstructible
 
 
+def _clean_cloudinary_url(url):
+    """Tolerate dashboard copy/paste forms like ``CLOUDINARY_URL=...`` or quotes."""
+    value = (url or '').strip()
+    if value.lower().startswith('export '):
+        value = value[7:].strip()
+    if value.lower().startswith('cloudinary_url='):
+        value = value.split('=', 1)[1].strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+        value = value[1:-1].strip()
+    return value
+
+
 def _parse_cloudinary_url(url):
-    parsed = urlparse(url)
+    parsed = urlparse(_clean_cloudinary_url(url))
     if (
         parsed.scheme != 'cloudinary'
         or not parsed.hostname
@@ -49,10 +61,15 @@ class CloudinaryMediaStorage(Storage):
         self._cloudinary_url = cloudinary_url
 
     def _configure(self):
+        raw = _clean_cloudinary_url(
+            self._cloudinary_url or os.environ.get('CLOUDINARY_URL', '')
+        )
+        parsed = _parse_cloudinary_url(raw)
+        # The SDK auto-loads CLOUDINARY_URL on import, before our config call,
+        # so make sure the environment holds the cleaned URL first.
+        os.environ['CLOUDINARY_URL'] = raw
         import cloudinary
 
-        url = self._cloudinary_url or os.environ.get('CLOUDINARY_URL', '')
-        parsed = _parse_cloudinary_url(url)
         cloudinary.config(
             cloud_name=parsed.hostname,
             api_key=parsed.username,
