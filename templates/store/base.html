@@ -23,9 +23,9 @@
   {% if seo.image_url %}<meta name="twitter:image" content="{{ seo.image_url }}">{% endif %}
   {% if seo.jsonld %}<script type="application/ld+json">{{ seo.jsonld|safe }}</script>{% endif %}
   <link rel="icon" href="{% static 'store/favicon.svg' %}" type="image/svg+xml">
-  <link rel="stylesheet" href="{% static 'store/style.css' %}?v=30">
+  <link rel="stylesheet" href="{% static 'store/style.css' %}?v=31">
   {% block extra_css %}{% endblock %}
-  <script src="{% static 'store/app.js' %}?v=22" defer></script>
+  <script src="{% static 'store/app.js' %}?v=23" defer></script>
 </head>
 <body>
   <header class="topbar">

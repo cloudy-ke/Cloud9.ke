@@ -1,7 +1,7 @@
 {% extends 'store/base.html' %}
 {% load static %}
 
-{% block title %}Shop | CLOUD9 KENYA{% endblock %}
+{% block title %}{{ seo.title }}{% endblock %}
 
 {% block content %}
   <section class="hero" data-reveal>
@@ -37,8 +37,13 @@
   <div id="products">
     <div class="section-head" data-reveal>
       <div>
-        <h2>The collection</h2>
-        <p>Open a product for full details, hit ♥ to save, or ⚡ to add to your bag.</p>
+        {% if active_category_obj %}
+          <h2>{{ active_category_obj.name }}</h2>
+          <p>{% if active_category_obj.description %}{{ active_category_obj.description }} {% endif %}Open a product for full details, hit ♥ to save, or ⚡ to add to your bag.</p>
+        {% else %}
+          <h2>The collection</h2>
+          <p>Open a product for full details, hit ♥ to save, or ⚡ to add to your bag.</p>
+        {% endif %}
       </div>
       <span class="status" id="resultCount">{{ products|length }} items</span>
     </div>

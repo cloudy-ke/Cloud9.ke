@@ -975,3 +975,66 @@ class ShopTests(TestCase):
         self.assertContains(response, 'Clear search &amp; filters', html=False)
         self.assertContains(response, 'No matches here.')
 
+    def test_category_pages_have_unique_seo_and_legacy_urls_redirect(self):
+        empty = Category.objects.create(
+            name='Apparel', slug='apparel', description='Shop merch.',
+        )
+        self.product.category.description = 'Glass and ceramic pieces.'
+        self.product.category.save()
+
+        page = self.client.get(reverse('category', args=['glass']))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, '<title>Glass in Nairobi | CLOUD9 KENYA</title>')
+        self.assertContains(
+            page,
+            '<link rel="canonical" href="http://testserver/category/glass/">',
+        )
+        self.assertContains(page, '<meta name="robots" content="index, follow">')
+        self.assertContains(page, 'Glass and ceramic pieces.')
+
+        empty_page = self.client.get(reverse('category', args=[empty.slug]))
+        self.assertEqual(empty_page.status_code, 200)
+        self.assertContains(
+            empty_page, '<meta name="robots" content="noindex, follow">'
+        )
+        self.assertNotContains(empty_page, 'Glass Pipe')
+
+        home = self.client.get(reverse('product_list'))
+        self.assertContains(home, 'href="/category/glass/"')
+        self.assertNotContains(home, 'href="/category/apparel/"')
+
+        legacy = self.client.get(reverse('product_list') + '?category=glass')
+        self.assertEqual(legacy.status_code, 301)
+        self.assertEqual(legacy['Location'], '/category/glass/')
+
+        legacy_query = self.client.get(
+            reverse('product_list') + '?category=glass&q=pipe'
+        )
+        self.assertEqual(legacy_query.status_code, 301)
+        self.assertEqual(legacy_query['Location'], '/category/glass/?q=pipe')
+
+    def test_sitemap_lists_categories_with_products_and_product_images(self):
+        Category.objects.create(
+            name='Apparel', slug='apparel', description='Shop merch.',
+        )
+        self.product.image = 'store/products/glass_pipe/hero.webp'
+        self.product.gallery = [
+            'store/products/glass_pipe/side.webp',
+        ]
+        self.product.save()
+
+        response = Client().get('/sitemap.xml')
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn('http://testserver/category/glass/', body)
+        self.assertNotIn('/category/apparel/', body)
+        self.assertIn('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"', body)
+        self.assertIn(
+            '<image:loc>http://testserver/static/store/products/glass_pipe/hero.webp</image:loc>',
+            body,
+        )
+        self.assertIn(
+            '<image:loc>http://testserver/static/store/products/glass_pipe/side.webp</image:loc>',
+            body,
+        )
+

@@ -47,20 +47,26 @@
   };
 
   const themeButton = $('#themeToggle');
-  const syncThemeIcon = () => {
+  const syncThemeIcon = (animate = false) => {
     if (!themeButton) return;
     const isDark = root.getAttribute('data-theme') === 'dark';
     themeButton.textContent = isDark ? '☀️' : '🌙';
     themeButton.title = isDark ? 'Switch to daylight mode' : 'Switch to night mode';
     themeButton.setAttribute('aria-label', themeButton.title);
     updateThemeMeta(isDark ? 'dark' : 'light');
+    if (animate) {
+      themeButton.classList.remove('icon-swap');
+      void themeButton.offsetWidth;
+      themeButton.classList.add('icon-swap');
+    }
   };
+  themeButton?.addEventListener('animationend', () => themeButton.classList.remove('icon-swap'));
   syncThemeIcon();
   themeButton?.addEventListener('click', () => {
     const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     root.setAttribute('data-theme', next);
     localStorage.setItem(THEME_KEY, next);
-    syncThemeIcon();
+    syncThemeIcon(true);
     toast(next === 'dark' ? 'Night mode on 🌙' : 'Daylight mode on ☀️');
   });
 
@@ -100,9 +106,22 @@
   }
 
   function updateBadges(count) {
-    $$('.badge').forEach((badge) => { badge.textContent = count; });
-    const navCount = $('#bottomNavCount');
-    if (navCount) navCount.textContent = count;
+    $$('.badge').forEach((badge) => {
+      const changed = badge.textContent !== String(count);
+      badge.textContent = count;
+      if (!changed) return;
+      badge.classList.remove('pulse');
+      void badge.offsetWidth;
+      badge.classList.add('pulse');
+      badge.addEventListener('animationend', () => badge.classList.remove('pulse'), { once: true });
+    });
+  }
+
+  // Keep background content still while the bag drawer or photo viewer is open.
+  function syncScrollLock() {
+    const drawerOpen = drawer?.classList.contains('open');
+    const lightboxOpen = $('#lightbox')?.classList.contains('open');
+    document.body.classList.toggle('no-scroll', Boolean(drawerOpen || lightboxOpen));
   }
 
   const drawer = $('#cartDrawer');
@@ -115,12 +134,14 @@
     drawer.classList.add('open');
     backdrop.classList.add('open');
     drawer.setAttribute('aria-hidden', 'false');
+    syncScrollLock();
   }
 
   function closeDrawer() {
     drawer?.classList.remove('open');
     backdrop?.classList.remove('open');
     drawer?.setAttribute('aria-hidden', 'true');
+    syncScrollLock();
   }
 
   async function refreshCartPanel() {
@@ -151,7 +172,9 @@
   async function handleAdd(button) {
     const url = button.dataset.addUrl;
     if (!url) return;
+    const originalLabel = button.innerHTML;
     button.disabled = true;
+    button.textContent = 'Adding…';
     try {
       const data = await post(url, { quantity: 1 });
       updateBadges(data.cart_count);
@@ -161,6 +184,7 @@
     } catch (error) {
       toast('Could not add that item. Please try again.');
     } finally {
+      button.innerHTML = originalLabel;
       button.disabled = false;
     }
   }
@@ -168,6 +192,7 @@
   async function handleRemove(button) {
     const url = button.dataset.removeUrl;
     if (!url) return;
+    button.disabled = true;
     try {
       const data = await post(url);
       updateBadges(data.cart_count);
@@ -175,6 +200,7 @@
       toast('Removed from your bag');
     } catch (error) {
       toast('Could not remove that item.');
+      button.disabled = false;
     }
   }
 
@@ -272,8 +298,9 @@
 
   function applyFilters() {
     const query = (searchInput?.value || '').trim().toLowerCase();
+    const cards = $$('.product-card');
     let visible = 0;
-    $$('.product-card').forEach((card) => {
+    cards.forEach((card) => {
       const text = `${card.dataset.name || ''} ${card.dataset.description || ''} ${card.dataset.category || ''}`.toLowerCase();
       const matchesQuery = !query || text.includes(query);
       const matchesSaved = !savedOnly || saved.has(card.dataset.id);
@@ -284,7 +311,7 @@
     const count = $('#resultCount');
     if (count) count.textContent = `${visible} item${visible === 1 ? '' : 's'}`;
     const empty = $('#liveEmpty');
-    if (empty) empty.hidden = visible !== 0;
+    if (empty) empty.hidden = cards.length === 0 || visible !== 0;
   }
   applyFilters();
 
@@ -370,7 +397,15 @@
     function paint(index) {
       if (!images.length) return;
       current = (index + images.length) % images.length;
-      if (hero) hero.src = images[current];
+      if (hero) {
+        const changed = hero.getAttribute('src') !== images[current];
+        hero.src = images[current];
+        if (changed) {
+          hero.classList.remove('img-swap');
+          void hero.offsetWidth;
+          hero.classList.add('img-swap');
+        }
+      }
       thumbs.forEach((thumb, i) => {
         thumb.classList.toggle('active', i === current);
         thumb.setAttribute('aria-pressed', i === current ? 'true' : 'false');
@@ -390,6 +425,9 @@
       lightboxImage.src = images[lightboxIndex];
       lightboxImage.alt = `${productName} photo ${lightboxIndex + 1}`;
       if (lightboxCaption) lightboxCaption.textContent = `${productName} · ${lightboxIndex + 1} / ${images.length}`;
+      lightboxImage.classList.remove('img-swap');
+      void lightboxImage.offsetWidth;
+      lightboxImage.classList.add('img-swap');
     }
     function openLightbox(index) {
       if (!lightbox || !images.length) return;
@@ -397,11 +435,13 @@
       renderLightbox();
       lightbox.classList.add('open');
       lightbox.setAttribute('aria-hidden', 'false');
+      syncScrollLock();
     }
     function closeLightbox() {
       if (!lightbox || !lightbox.classList.contains('open')) return;
       lightbox.classList.remove('open');
       lightbox.setAttribute('aria-hidden', 'true');
+      syncScrollLock();
     }
 
     $('[data-lightbox-prev]')?.addEventListener('click', () => {

@@ -1,7 +1,7 @@
 from django.contrib.sitemaps import Sitemap
 from django.urls import reverse
 
-from .models import Product
+from .models import Category, Product
 
 
 class StaticViewSitemap(Sitemap):
@@ -30,6 +30,21 @@ class StaticViewSitemap(Sitemap):
         return 1.0 if item == 'product_list' else 0.5
 
 
+class CategorySitemap(Sitemap):
+    """Only categories that actually have active products."""
+
+    changefreq = 'weekly'
+    priority = 0.6
+
+    def items(self):
+        return Category.objects.filter(
+            products__is_active=True
+        ).distinct()
+
+    def location(self, obj):
+        return obj.get_absolute_url()
+
+
 class ProductSitemap(Sitemap):
     changefreq = 'weekly'
     priority = 0.7
@@ -43,5 +58,6 @@ class ProductSitemap(Sitemap):
 
 PUBLIC_SITEMAPS = {
     'static': StaticViewSitemap,
+    'categories': CategorySitemap,
     'products': ProductSitemap,
 }

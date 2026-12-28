@@ -53,6 +53,7 @@ body {
   font: 400 15px/1.65 var(--font-body);
   overflow-x: hidden;
 }
+body.no-scroll { overflow: hidden; }
 
 h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing: -.5px; }
 a { color: var(--accent); text-decoration: none; transition: color .18s ease; }
@@ -107,6 +108,9 @@ a:hover { color: var(--accent-2); }
 .inline-form { margin: 0; }
 
 .badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; margin-left: 3px; border-radius: 999px; background: var(--accent-2); color: #26332f; font: 700 .72rem var(--font-body); }
+.badge.pulse { animation: badgePulse .34s ease; }
+.theme-toggle.icon-swap { animation: iconSwap .22s ease; }
+.product-art img.img-swap, .lightbox img.img-swap { animation: imgSwap .24s ease; }
 
 .pill, .button, button[type='submit'], .icon-button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -362,7 +366,7 @@ form.stack .form-alert { margin-bottom: 0; }
 .qty-stepper.compact input { width: 36px; padding: 4px 2px; font-size: .78rem; }
 .cart-qty-form .button.small { padding: 7px 10px; }
 .drawer-qty { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; }
-.drawer-qty .tool { width: 24px; height: 24px; font-size: .8rem; }
+.drawer-qty .tool { width: 30px; height: 30px; font-size: .82rem; }
 .drawer-qty strong { min-width: 20px; text-align: center; font-size: .8rem; }
 
 .related-strip { margin-top: 26px; }
@@ -605,7 +609,7 @@ form.stack input:focus, form.stack textarea:focus, .search-bar input:focus { out
 .drawer-emoji img { width: 100%; height: 100%; object-fit: contain; padding: 3px; }
 .drawer-item .name { font-weight: 600; font-size: .87rem; }
 .drawer-item .meta { color: var(--muted); font-size: .75rem; }
-.drawer-item .tool { width: 28px; height: 28px; font-size: .8rem; }
+.drawer-item .tool { width: 32px; height: 32px; font-size: .85rem; }
 .drawer-foot { padding-top: 14px; }
 .drawer-foot .button { width: 100%; }
 .empty-bag { text-align: center; padding: 50px 10px; color: var(--muted); }
@@ -658,6 +662,9 @@ form.stack input:focus, form.stack textarea:focus, .search-bar input:focus { out
 @keyframes toastIn { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes pop { 50% { transform: scale(1.22); } }
+@keyframes badgePulse { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.3); } }
+@keyframes iconSwap { from { opacity: .2; filter: blur(3px); transform: scale(.85); } to { opacity: 1; filter: none; transform: none; } }
+@keyframes imgSwap { from { opacity: .35; filter: blur(4px); transform: scale(.98); } to { opacity: 1; filter: none; transform: none; } }
 @keyframes storyIn { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
 
 @media (max-width: 980px) {

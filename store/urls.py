@@ -7,9 +7,13 @@ from .sitemaps import PUBLIC_SITEMAPS
 
 urlpatterns = [
     path('', views.product_list, name='product_list'),
+    path('category/<slug:slug>/', views.category_view, name='category'),
     path('health/', views.health, name='health'),
     path('robots.txt', views.robots_txt, name='robots_txt'),
-    path('sitemap.xml', sitemap, {'sitemaps': PUBLIC_SITEMAPS}, name='sitemap'),
+    path('sitemap.xml', sitemap, {
+        'sitemaps': PUBLIC_SITEMAPS,
+        'template_name': 'store/sitemap.xml',
+    }, name='sitemap'),
     path('age-check/', views.age_gate, name='age_gate'),
     path('product/<slug:slug>/', views.product_detail, name='product_detail'),
     path('cart/add/<slug:slug>/', views.add_to_cart, name='add_to_cart'),

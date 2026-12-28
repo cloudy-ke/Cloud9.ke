@@ -241,6 +241,26 @@ def product_seo(request, product):
     )
 
 
+def category_seo(request, category, *, has_products=True, has_query=False):
+    """SEO payload for a clean category landing page."""
+    description = (category.description or '').strip()
+    lead = f'{description} ' if description else ''
+    description = (
+        f'{lead}Shop {category.name.lower()} in Nairobi at CLOUD9 KENYA — '
+        'WhatsApp-confirmed orders, 21+ only.'
+    )
+    robots = 'index, follow'
+    if not has_products or has_query:
+        robots = 'noindex, follow'
+    return build_seo(
+        request,
+        title=f'{category.name} in Nairobi | CLOUD9 KENYA',
+        description=description,
+        canonical_path=category.get_absolute_url(),
+        robots=robots,
+    )
+
+
 def seo_context(request):
     """Default SEO metadata for pages that do not override it in the view."""
     match = getattr(request, 'resolver_match', None)

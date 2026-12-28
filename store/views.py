@@ -11,7 +11,13 @@ from django.contrib.auth.models import User
 from django.contrib.auth.views import LoginView, redirect_to_login
 from django.db import connection, transaction
 from django.db.models import Q, Sum
-from django.http import Http404, HttpResponse, HttpResponseForbidden, JsonResponse
+from django.http import (
+    Http404,
+    HttpResponse,
+    HttpResponseForbidden,
+    HttpResponsePermanentRedirect,
+    JsonResponse,
+)
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -37,7 +43,7 @@ from .models import (
     Profile,
 )
 from .notifications import notify_new_order, whatsapp_alerts_configured
-from .seo import product_seo
+from .seo import category_seo, product_seo
 
 logger = logging.getLogger(__name__)
 DELETED_ACCOUNT_USERNAME = 'deleted-account'
@@ -145,12 +151,38 @@ def age_gate(request):
 
 @age_verified
 def product_list(request):
-    products = Product.objects.filter(is_active=True).select_related('category')
-    categories = Category.objects.all()
+    # Old category links used /?category=slug; send them permanently to the
+    # clean category URL so link equity lands on one canonical page.
+    legacy_slug = request.GET.get('category')
+    if legacy_slug:
+        category = get_object_or_404(Category, slug=legacy_slug)
+        target = category.get_absolute_url()
+        params = request.GET.copy()
+        params.pop('category', None)
+        query_string = params.urlencode()
+        if query_string:
+            target = f'{target}?{query_string}'
+        return HttpResponsePermanentRedirect(target)
+    return _render_product_list(request)
 
-    category_slug = request.GET.get('category')
-    if category_slug:
-        products = products.filter(category__slug=category_slug)
+
+@age_verified
+def category_view(request, slug):
+    category = get_object_or_404(Category, slug=slug)
+    return _render_product_list(request, category=category)
+
+
+def _render_product_list(request, category=None):
+    products = Product.objects.filter(is_active=True).select_related('category')
+    # Only show categories that can actually fill a shelf (Hick's law and
+    # avoids thin, empty category pages in navigation).
+    categories = Category.objects.filter(
+        products__is_active=True
+    ).distinct()
+
+    if category is not None:
+        products = products.filter(category=category)
+        has_products = products.exists()
 
     query = request.GET.get('q', '').strip()
     if query:
@@ -158,12 +190,21 @@ def product_list(request):
             Q(name__icontains=query) | Q(description__icontains=query)
         )
 
-    return render(request, 'store/product_list.html', {
+    context = {
         'products': products,
         'categories': categories,
-        'active_category': category_slug,
+        'active_category': category.slug if category else '',
+        'active_category_obj': category,
         'query': query,
-    })
+    }
+    if category is not None:
+        context['seo'] = category_seo(
+            request,
+            category,
+            has_products=has_products,
+            has_query=bool(query),
+        )
+    return render(request, 'store/product_list.html', context)
 
 
 @age_verified

@@ -19,11 +19,16 @@ Remind the user before wrapping up the deployment.
 
 ## Notes for this project
 
-- Site now serves `/robots.txt`, `/sitemap.xml`, meta descriptions, canonical
-  URLs, Open Graph/Twitter tags, and LocalBusiness/WebSite JSON-LD (plus
-  Product JSON-LD on product pages). Still to do: submit the sitemap in
-  Google Search Console and Bing Webmaster Tools after the custom domain is
-  live, and add service-area landing pages later.
+- Site now serves `/robots.txt`, `/sitemap.xml` (with product/category image
+  entries), meta descriptions, canonical URLs, Open Graph/Twitter tags, and
+  LocalBusiness/WebSite JSON-LD (plus Product JSON-LD on product pages).
+  Still to do: submit the sitemap in Google Search Console and Bing Webmaster
+  Tools after the custom domain is live, and add service-area landing pages
+  later.
+- Product categories now have clean landing pages at `/category/<slug>/`
+  with `<Category> in Nairobi | CLOUD9 KENYA` titles, unique descriptions and
+  empty categories hidden from navigation (old `/?category=<slug>` links 301
+  redirect to them).
 - `robots.txt` allows search and AI crawlers but disallows cart, checkout,
   account, admin, health and age-check URLs. Verified-ish search crawler user
   agents (Googlebot, Bingbot, DuckDuckBot, InspectionTool) can read public

@@ -105,7 +105,7 @@
 
     {% if related_products %}
       <div class="related-strip">
-        <div class="section-head"><h2>You might also like</h2><a href="{% url 'product_list' %}?category={{ product.category.slug }}">See all →</a></div>
+        <div class="section-head"><h2>You might also like</h2><a href="{% url 'category' product.category.slug %}">See all →</a></div>
         <div class="related-grid">
           {% for item in related_products %}
             <a class="related-card" href="{{ item.get_absolute_url }}">
