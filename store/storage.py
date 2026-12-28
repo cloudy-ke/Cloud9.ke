@@ -46,6 +46,28 @@ def _parse_cloudinary_url(url):
     return parsed
 
 
+def cloudinary_uploads_configured(url=None):
+    """Return True only when CLOUDINARY_URL has real, non-placeholder values."""
+    raw = _clean_cloudinary_url(url or os.environ.get('CLOUDINARY_URL', ''))
+    if not raw:
+        return False
+    try:
+        parsed = _parse_cloudinary_url(raw)
+    except ImproperlyConfigured:
+        return False
+    for value in (parsed.hostname, parsed.username, parsed.password):
+        value = (value or '').strip().lower()
+        if (
+            not value
+            or value.startswith('<')
+            or value.endswith('>')
+            or 'your_' in value
+            or value == 'replace_me'
+        ):
+            return False
+    return True
+
+
 def _split_name(name):
     """Return (public_id without extension, extension without dot)."""
     normalized = name.replace('\\', '/').lstrip('/')

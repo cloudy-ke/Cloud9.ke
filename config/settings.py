@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import sys
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -296,6 +297,12 @@ SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
 # Console logging is captured by systemd/journald in production.
 LOG_LEVEL = os.environ.get('DJANGO_LOG_LEVEL', 'INFO')
+
+# PBKDF2 is intentionally slow for production; use the fast hasher only for
+# the local test suite so the full auth/security tests finish quickly.
+if 'test' in sys.argv:
+    PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
+
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,

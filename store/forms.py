@@ -180,6 +180,18 @@ class ProfileForm(forms.ModelForm):
             raise ValidationError('That file does not look like an image.')
         if not _is_image_signature(picture):
             raise ValidationError('That file does not look like a supported image.')
+        from django.conf import settings
+        from .storage import cloudinary_uploads_configured
+
+        if (
+            settings.STORAGES.get('default', {}).get('BACKEND')
+            == 'store.storage.CloudinaryMediaStorage'
+            and not cloudinary_uploads_configured()
+        ):
+            raise ValidationError(
+                'Photo uploads are not switched on yet. Please try again later '
+                'or message us on WhatsApp.'
+            )
         return picture
 
 

@@ -633,6 +633,10 @@ class ShopTests(TestCase):
         self.assertEqual(
             response['X-Permitted-Cross-Domain-Policies'], 'none'
         )
+        self.assertIn(
+            'https://res.cloudinary.com',
+            response['Content-Security-Policy'],
+        )
 
     def test_admin_pages_are_noindex_and_not_cached(self):
         for url in (reverse('admin_login'), '/admin/login/'):
@@ -728,6 +732,43 @@ class ShopTests(TestCase):
         self.assertIn(
             'That file does not look like a supported image.',
             form.errors['picture'],
+        )
+
+    def test_profile_shows_clean_error_when_cloudinary_is_placeholder(self):
+        import os
+
+        from django.conf import settings
+
+        User.objects.create_user('placeholderuploader', password='testpass123')
+        self.client.login(username='placeholderuploader', password='testpass123')
+        upload = SimpleUploadedFile(
+            'photo.png',
+            b'\x89PNG\r\n\x1a\n' + b'\x00' * 16,
+            content_type='image/png',
+        )
+        storages = {
+            **settings.STORAGES,
+            'default': {'BACKEND': 'store.storage.CloudinaryMediaStorage'},
+        }
+        with override_settings(STORAGES=storages), patch.dict(
+            os.environ,
+            {'CLOUDINARY_URL': 'cloudinary://<your_api_key>:<your_api_secret>@demo'},
+        ):
+            response = self.client.post(reverse('profile'), {
+                'first_name': 'Placeholder',
+                'last_name': 'Uploader',
+                'email': 'placeholder@example.com',
+                'phone': '+254700000004',
+                'address': 'Kilimani, Nairobi',
+                'picture': upload,
+            })
+        self.assertEqual(response.status_code, 200)
+        form = response.context['profile_form']
+        self.assertTrue(
+            any(
+                'Photo uploads are not switched on yet.' in error
+                for error in form.errors['picture']
+            )
         )
 
     def test_pages_include_csrf_meta_token(self):
@@ -1061,6 +1102,24 @@ class StorageTests(SimpleTestCase):
                 self.assertEqual(parsed.hostname, 'demo')
                 self.assertEqual(parsed.username, 'key')
                 self.assertEqual(parsed.password, 'secret')
+
+    def test_cloudinary_placeholders_are_not_treated_as_configured(self):
+        from .storage import cloudinary_uploads_configured
+
+        self.assertFalse(
+            cloudinary_uploads_configured(
+                'cloudinary://<your_api_key>:<your_api_secret>@demo'
+            )
+        )
+        self.assertFalse(
+            cloudinary_uploads_configured(
+                'cloudinary://your_api_key:your_api_secret@demo'
+            )
+        )
+        self.assertFalse(cloudinary_uploads_configured(''))
+        self.assertTrue(
+            cloudinary_uploads_configured('cloudinary://key:secret@demo')
+        )
 
     def test_storage_cleans_env_before_cloudinary_auto_loads_it(self):
         import os

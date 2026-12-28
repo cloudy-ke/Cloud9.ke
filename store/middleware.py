@@ -24,7 +24,7 @@ class SecurityHeadersMiddleware:
                 "script-src 'self' 'unsafe-inline'",
                 "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
                 "font-src 'self' data: https://fonts.gstatic.com",
-                "img-src 'self' data:",
+                "img-src 'self' data: https://res.cloudinary.com",
                 "connect-src 'self'",
                 "media-src 'self'",
             ]
