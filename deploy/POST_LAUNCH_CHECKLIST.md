@@ -69,3 +69,39 @@ Notes for this project:
   descriptions, canonical/Open Graph tags, `robots.txt` and `sitemap.xml`.
   Submit the sitemap in Search Console/Bing Webmaster Tools after the custom
   domain is connected.
+
+## Production verification — 2026-12-28
+
+Verified live on `https://cloud9-kenya.onrender.com/` (code `b68a5bd`):
+
+- [x] `/health/` returns `{"status": "ok"}`; Neon DB reachable (11 products,
+      1 order, 2 users).
+- [x] Storefront age gate works for normal browsers; search crawlers can read
+      public pages; category landing pages and legacy 301 redirects work.
+- [x] `/sitemap.xml` lists 7 categories, 48 product image entries;
+      `/robots.txt` and public SEO metadata are live.
+- [x] Admin/staff login, Control room and Django admin verified; no WhatsApp
+      alerts-off warning is shown.
+- [x] Green API WhatsApp test alert delivered successfully.
+- [x] Security headers present (CSP now allows Cloudinary images), HTTPS
+      redirect, `DEBUG=False`, secure cookies, `SITE_URL=https://cloud9ke.qd.je`.
+- [x] Profile photo upload with placeholder Cloudinary config now shows a
+      clean setup message instead of a 500 error.
+
+Still blocked / owner action needed:
+
+- [ ] Set a real `CLOUDINARY_URL` in Render → Environment (current value still
+      has `<your_api_key>` / `<your_api_secret>` placeholders). Profile picture
+      uploads will stay disabled until this is replaced.
+- [ ] Set `EMAIL_HOST_PASSWORD` in Render → Environment to the Brevo SMTP key.
+      It is currently missing, so password-reset emails will not send.
+- [ ] Connect `cloud9ke.qd.je`: add it in Render → Settings → Custom Domains,
+      then at DigitalPlat DNS add `A @ → 216.24.57.1` and
+      `CNAME www → cloud9-kenya.onrender.com` (remove any `AAAA` records), and
+      click Verify in Render. The Render API key available to this session is
+      read-only, so it cannot add the domain or change env vars.
+- [ ] Revoke the exposed GitHub PAT and the old Render API key used during
+      deployment; the old Neon password is already rotated.
+- [ ] After the custom domain is live, submit the sitemap in Search Console
+      and Bing Webmaster Tools, install Clarity, run PageSpeed Insights, and
+      continue with Google Business Profile / Google Maps tools above.
