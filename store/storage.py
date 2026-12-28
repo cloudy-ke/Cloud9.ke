@@ -83,9 +83,9 @@ class CloudinaryMediaStorage(Storage):
         return name
 
     def _save(self, name, content, max_length=None):
+        self._configure()
         import cloudinary.uploader
 
-        self._configure()
         folder = Path(name).parent.as_posix()
         if folder in ('.', ''):
             folder = 'profile-pictures'
@@ -103,11 +103,11 @@ class CloudinaryMediaStorage(Storage):
         return f'{public_id}.{ext}' if ext else public_id
 
     def url(self, name):
-        import cloudinary.utils
-
         if not name:
             return ''
         self._configure()
+        import cloudinary.utils
+
         public_id, ext = _split_name(name)
         options = {'resource_type': 'image', 'secure': True}
         if ext:
@@ -116,21 +116,21 @@ class CloudinaryMediaStorage(Storage):
         return url
 
     def delete(self, name):
-        import cloudinary.uploader
-
         if not name:
             return
         self._configure()
+        import cloudinary.uploader
+
         public_id, _ext = _split_name(name)
         cloudinary.uploader.destroy(
             public_id, resource_type='image', invalidate=True
         )
 
     def exists(self, name):
+        self._configure()
         import cloudinary.api
         from cloudinary.exceptions import NotFound
 
-        self._configure()
         public_id, _ext = _split_name(name)
         try:
             cloudinary.api.resource(public_id, resource_type='image')
@@ -139,9 +139,9 @@ class CloudinaryMediaStorage(Storage):
             return False
 
     def size(self, name):
+        self._configure()
         import cloudinary.api
 
-        self._configure()
         public_id, _ext = _split_name(name)
         resource = cloudinary.api.resource(public_id, resource_type='image')
         return int(resource.get('bytes', 0))

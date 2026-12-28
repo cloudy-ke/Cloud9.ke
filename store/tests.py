@@ -1062,3 +1062,24 @@ class StorageTests(SimpleTestCase):
                 self.assertEqual(parsed.username, 'key')
                 self.assertEqual(parsed.password, 'secret')
 
+    def test_storage_cleans_env_before_cloudinary_auto_loads_it(self):
+        import os
+
+        from .storage import CloudinaryMediaStorage
+
+        previous = os.environ.get('CLOUDINARY_URL')
+        try:
+            os.environ['CLOUDINARY_URL'] = (
+                'CLOUDINARY_URL=cloudinary://key:secret@demo'
+            )
+            CloudinaryMediaStorage()._configure()
+            self.assertEqual(
+                os.environ['CLOUDINARY_URL'],
+                'cloudinary://key:secret@demo',
+            )
+        finally:
+            if previous is None:
+                os.environ.pop('CLOUDINARY_URL', None)
+            else:
+                os.environ['CLOUDINARY_URL'] = previous
+
