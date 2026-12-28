@@ -17,7 +17,7 @@
       <div class="product-media">
         <div class="product-art" data-product-hero data-zoom-open>
           {% if product.image %}
-            <img src="{% static product.image %}" alt="{{ product.name }}" data-hero-image>
+            <img src="{% static product.image %}" alt="{{ product.name }}" data-hero-image fetchpriority="high" decoding="async">
           {% else %}
             <span class="art-emoji">{{ product.emoji }}</span>
           {% endif %}
@@ -34,7 +34,7 @@
                 data-image="{% static image %}"
                 aria-label="View photo {{ forloop.counter }} of {{ product.name }}"
                 aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">
-                <img src="{% static image %}" alt="" loading="lazy">
+                <img src="{% static image %}" alt="" loading="lazy" decoding="async">
               </button>
             {% endfor %}
           </div>
@@ -111,7 +111,7 @@
             <a class="related-card" href="{{ item.get_absolute_url }}">
               <div class="related-art">
                 {% if item.image %}
-                  <img src="{% static item.image %}" alt="{{ item.name }}" loading="lazy">
+                  <img src="{% static item.image %}" alt="{{ item.name }}" loading="lazy" decoding="async">
                 {% else %}
                   <span>{{ item.emoji }}</span>
                 {% endif %}

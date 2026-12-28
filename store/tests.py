@@ -1,19 +1,25 @@
 import json
+import pathlib
 from decimal import Decimal
 from unittest.mock import patch
 from urllib.error import URLError
 
 from django.contrib.auth.models import User
 from django.core import mail
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from .cache import get_public_categories
 from .models import (
     AccountDeletionRequest,
     Category,
     LoginThrottle,
     Order,
+    OrderItem,
     Product,
     Profile,
 )
@@ -22,6 +28,7 @@ from .security import _client_ip
 
 class ShopTests(TestCase):
     def setUp(self):
+        cache.clear()
         category = Category.objects.create(name='Glass', slug='glass')
         self.product = Product.objects.create(
             category=category,
@@ -31,6 +38,9 @@ class ShopTests(TestCase):
             stock=3,
         )
         self.client.post(reverse('age_gate'), {'confirm_age': 'yes'})
+
+    def tearDown(self):
+        cache.clear()
 
     def test_age_gate_blocks_shop(self):
         response = Client().get(reverse('product_list'))
@@ -1078,6 +1088,316 @@ class ShopTests(TestCase):
             '<image:loc>http://testserver/static/store/products/glass_pipe/side.webp</image:loc>',
             body,
         )
+
+    # --- Performance regression tests ---
+
+    def test_public_categories_are_cached_and_invalidated(self):
+        cache.clear()
+        with CaptureQueriesContext(connection) as queries:
+            first = get_public_categories()
+            second = get_public_categories()
+        self.assertEqual(len(queries), 1)
+        self.assertIn('glass', [c.slug for c in first])
+        self.assertEqual(
+            [c.pk for c in first], [c.pk for c in second]
+        )
+
+        empty = Category.objects.create(
+            name='Cache Test Empty', slug='cache-test-empty'
+        )
+        self.assertNotIn(
+            'cache-test-empty', [c.slug for c in get_public_categories()]
+        )
+
+        extra = Product.objects.create(
+            category=empty,
+            name='Extra Item',
+            slug='extra-item',
+            price=Decimal('5.00'),
+            stock=2,
+        )
+        self.assertIn(
+            'cache-test-empty', [c.slug for c in get_public_categories()]
+        )
+
+        extra.is_active = False
+        extra.save()
+        self.assertNotIn(
+            'cache-test-empty', [c.slug for c in get_public_categories()]
+        )
+
+        extra.is_active = True
+        extra.save()
+        self.assertIn(
+            'cache-test-empty', [c.slug for c in get_public_categories()]
+        )
+
+        self.product.category.name = 'Glassware'
+        self.product.category.save()
+        self.assertIn(
+            'Glassware', [c.name for c in get_public_categories()]
+        )
+
+        extra.delete()
+        self.assertNotIn(
+            'cache-test-empty', [c.slug for c in get_public_categories()]
+        )
+
+    def test_performance_indexes_exist_in_database(self):
+        expected = {
+            Product._meta.db_table: {
+                'product_active_name_idx',
+                'product_cat_active_name_idx',
+                'product_active_stock_idx',
+            },
+            Order._meta.db_table: {
+                'order_user_created_idx',
+                'order_status_created_idx',
+                'order_created_idx',
+            },
+            AccountDeletionRequest._meta.db_table: {
+                'deletion_status_created_idx',
+                'deletion_created_idx',
+            },
+        }
+        with connection.cursor() as cursor:
+            for table, names in expected.items():
+                constraints = connection.introspection.get_constraints(
+                    cursor, table
+                )
+                for name in names:
+                    self.assertIn(name, constraints, f'{name} missing on {table}')
+
+    def test_product_list_query_count_stays_flat_as_catalog_grows(self):
+        self.client.get(reverse('product_list'))
+        with CaptureQueriesContext(connection) as baseline:
+            response = self.client.get(reverse('product_list'))
+        self.assertEqual(response.status_code, 200)
+        baseline_products = len(response.context['products'])
+
+        extra_category = Category.objects.create(
+            name='Perf Accessories', slug='perf-accessories'
+        )
+        for index in range(6):
+            Product.objects.create(
+                category=extra_category,
+                name=f'Extra {index}',
+                slug=f'extra-{index}',
+                price=Decimal('5.00'),
+                stock=2,
+            )
+        # One request rebuilds the invalidated category cache.
+        self.client.get(reverse('product_list'))
+        with CaptureQueriesContext(connection) as after:
+            response = self.client.get(reverse('product_list'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(after), len(baseline))
+        self.assertEqual(
+            len(response.context['products']), baseline_products + 6
+        )
+
+    def test_product_detail_query_count_stays_flat_with_related_items(self):
+        for index in range(4):
+            Product.objects.create(
+                category=self.product.category,
+                name=f'Related {index}',
+                slug=f'related-{index}',
+                price=Decimal('5.00'),
+                stock=2,
+            )
+        with CaptureQueriesContext(connection) as baseline:
+            response = self.client.get(self.product.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+
+        for index in range(4, 10):
+            Product.objects.create(
+                category=self.product.category,
+                name=f'Related {index}',
+                slug=f'related-{index}',
+                price=Decimal('5.00'),
+                stock=2,
+            )
+        with CaptureQueriesContext(connection) as after:
+            response = self.client.get(self.product.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(after), len(baseline))
+        self.assertEqual(len(response.context['related_products']), 4)
+
+    def test_order_pages_query_count_stays_flat_with_items(self):
+        buyer = User.objects.create_user('querybuyer', password='testpass123')
+        self.client.login(username='querybuyer', password='testpass123')
+        order = Order.objects.create(
+            user=buyer,
+            total=Decimal('10.00'),
+            customer_name='Query Buyer',
+            shipping_address='1 Test Street',
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            name=self.product.name,
+            price=self.product.price,
+            quantity=1,
+        )
+        urls = [
+            reverse('order_detail', args=[order.pk]),
+            reverse('whatsapp_checkout', args=[order.pk]),
+        ]
+        with CaptureQueriesContext(connection) as baseline:
+            for url in urls:
+                self.assertEqual(self.client.get(url).status_code, 200)
+        baseline_count = len(baseline)
+
+        OrderItem.objects.bulk_create([
+            OrderItem(
+                order=order,
+                product=self.product,
+                name=self.product.name,
+                price=self.product.price,
+                quantity=1,
+            )
+            for _ in range(5)
+        ])
+        with CaptureQueriesContext(connection) as after:
+            for url in urls:
+                self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(len(after), baseline_count)
+
+    def test_admin_dashboard_query_count_stays_flat_with_more_data(self):
+        staff = User.objects.create_user(
+            'queryadmin', password='testpass123', is_staff=True
+        )
+        customer = User.objects.create_user(
+            'querycustomer', password='testpass123'
+        )
+        # Seed one order first so the fixed prefetch-items query is included
+        # in the baseline as well.
+        first_order = Order.objects.create(
+            user=customer,
+            total=Decimal('10.00'),
+            customer_name='First Customer',
+            shipping_address='1 Test Street',
+        )
+        OrderItem.objects.create(
+            order=first_order,
+            product=self.product,
+            name=self.product.name,
+            price=self.product.price,
+            quantity=1,
+        )
+        self.client.login(username='queryadmin', password='testpass123')
+        with CaptureQueriesContext(connection) as baseline:
+            response = self.client.get(reverse('admin_dashboard'))
+        self.assertEqual(response.status_code, 200)
+
+        for index in range(5):
+            order = Order.objects.create(
+                user=customer,
+                total=Decimal('20.00'),
+                customer_name=f'Customer {index}',
+                shipping_address='1 Test Street',
+                status=Order.Status.PAID if index % 2 else Order.Status.PENDING,
+            )
+            OrderItem.objects.create(
+                order=order,
+                product=self.product,
+                name=self.product.name,
+                price=self.product.price,
+                quantity=2,
+            )
+        AccountDeletionRequest.objects.create(
+            user=customer,
+            username=customer.username,
+            email='customer@example.com',
+        )
+        AccountDeletionRequest.objects.create(
+            user=customer,
+            username='old-customer',
+            status=AccountDeletionRequest.Status.REJECTED,
+            reviewed_by=staff,
+        )
+        category = Category.objects.create(
+            name='Admin Extra', slug='admin-extra'
+        )
+        Product.objects.create(
+            category=category,
+            name='Low Stock Item',
+            slug='low-stock-item',
+            price=Decimal('5.00'),
+            stock=2,
+        )
+        with CaptureQueriesContext(connection) as after:
+            response = self.client.get(reverse('admin_dashboard'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(after), len(baseline))
+        self.assertEqual(response.context['stats']['orders'], 6)
+        self.assertEqual(response.context['chart'][-1]['count'], 6)
+        self.assertEqual(response.context['stats']['deletion_requests'], 1)
+
+    def test_image_loading_and_hero_priority_attributes(self):
+        self.product.image = 'store/products/glass_pipe/hero.webp'
+        self.product.gallery = [
+            'store/products/glass_pipe/hero.webp',
+            'store/products/glass_pipe/side.webp',
+        ]
+        self.product.save()
+
+        listing = self.client.get(reverse('product_list'))
+        self.assertContains(listing, 'loading="lazy" decoding="async"')
+        self.assertContains(
+            listing,
+            '<img class="footer-logo"',
+        )
+        self.assertContains(
+            listing,
+            'class="footer-logo" src="/static/store/brand/cloud9-logo.webp" alt="" width="96" height="45" loading="lazy" decoding="async"',
+        )
+
+        detail = self.client.get(self.product.get_absolute_url())
+        self.assertContains(
+            detail, 'data-hero-image fetchpriority="high" decoding="async"'
+        )
+        self.assertContains(detail, 'alt="" loading="lazy" decoding="async"')
+
+        self.client.post(
+            reverse('add_to_cart', args=[self.product.slug]), {'quantity': 1}
+        )
+        cart = self.client.get(reverse('cart'))
+        self.assertContains(
+            cart,
+            'class="table-thumb" src="/static/store/products/glass_pipe/hero.webp" alt="Glass Pipe" loading="lazy" decoding="async"',
+        )
+        panel = self.client.get(reverse('cart_panel'))
+        self.assertContains(
+            panel,
+            'data-quantity="1" data-stock="3" data-unit-price="10" data-line-total="10"',
+        )
+        self.assertContains(
+            panel,
+            'src="/static/store/products/glass_pipe/hero.webp" alt="Glass Pipe" loading="lazy" decoding="async"',
+        )
+
+        staff = User.objects.create_user(
+            'imageadmin', password='testpass123', is_staff=True
+        )
+        self.client.login(username='imageadmin', password='testpass123')
+        admin_page = self.client.get(reverse('admin_dashboard'))
+        self.assertContains(admin_page, 'loading="lazy" decoding="async"')
+
+    def test_optimistic_ui_scripts_include_rollback_and_reconciliation(self):
+        static_dir = pathlib.Path(__file__).resolve().parent / 'static' / 'store'
+        app_js = (static_dir / 'app.js').read_text()
+        admin_js = (static_dir / 'admin.js').read_text()
+        for marker in (
+            'adjustBadges',
+            'setDrawerItemQuantity',
+            'restoreDrawerItem',
+            'setCartRowQuantity',
+            'refreshCartPanel',
+        ):
+            self.assertIn(marker, app_js)
+        for marker in ('paint(next)', 'paint(current)', 'optimisticActive'):
+            self.assertIn(marker, admin_js)
 
 
 class StorageTests(SimpleTestCase):

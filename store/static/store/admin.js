@@ -102,17 +102,26 @@
   $$('.status-select').forEach((select) => {
     select.addEventListener('change', async () => {
       const previous = select.dataset.previous || select.value;
+      const previousClass = select.className;
+      const row = select.closest('tr');
+      const previousRowStatus = row?.dataset.status || '';
+      // Show the new status immediately, roll back if the request fails.
+      select.className = `status-select ${select.value}`;
+      if (row) row.dataset.status = select.value;
+      applyTableFilters();
       try {
         const data = await post(select.dataset.orderUrl, { status: select.value });
         select.dataset.previous = data.status;
         select.className = `status-select ${data.status}`;
-        const row = select.closest('tr');
         if (row) row.dataset.status = data.status;
         adminToast(data.message);
         refreshMetrics();
         applyTableFilters();
       } catch (error) {
         select.value = previous;
+        select.className = previousClass;
+        if (row) row.dataset.status = previousRowStatus;
+        applyTableFilters();
         adminToast('Could not update that order.');
       }
     });
@@ -124,25 +133,36 @@
       const control = button.closest('.stock-control');
       const current = Number(button.dataset.current || 0);
       const next = Math.max(0, Math.min(9999, current + Number(button.dataset.delta || 0)));
-      button.disabled = true;
+      const label = $('[data-stock-value]', control);
+      const controls = $$('[data-stock-url]', control);
+      const paint = (value) => {
+        if (label) label.textContent = value;
+        $$('[data-current]', control).forEach((item) => { item.dataset.current = value; });
+      };
+      controls.forEach((item) => { item.disabled = true; });
+      paint(next);
       try {
         const data = await post(button.dataset.stockUrl, { stock: next });
-        const label = $('[data-stock-value]', control);
-        if (label) label.textContent = data.stock;
-        $$('[data-current]', control).forEach((item) => { item.dataset.current = data.stock; });
+        paint(data.stock);
         adminToast(data.message);
         refreshMetrics();
       } catch (error) {
+        paint(current);
         adminToast('Could not update stock.');
       } finally {
-        button.disabled = false;
+        controls.forEach((item) => { item.disabled = false; });
       }
     });
   });
 
   $$('[data-active-url]').forEach((button) => {
     button.addEventListener('click', async () => {
+      const previousLabel = button.textContent;
+      const previousActive = button.classList.contains('active');
+      const optimisticActive = !previousActive;
       button.disabled = true;
+      button.textContent = optimisticActive ? 'Live' : 'Hidden';
+      button.classList.toggle('active', optimisticActive);
       try {
         const data = await post(button.dataset.activeUrl);
         button.textContent = data.label;
@@ -150,6 +170,8 @@
         adminToast(data.message);
         refreshMetrics();
       } catch (error) {
+        button.textContent = previousLabel;
+        button.classList.toggle('active', previousActive);
         adminToast('Could not change visibility.');
       } finally {
         button.disabled = false;

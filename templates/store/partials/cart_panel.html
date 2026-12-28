@@ -4,10 +4,10 @@
 {% if items %}
   <div class="drawer-list">
     {% for item in items %}
-      <div class="drawer-item">
+      <div class="drawer-item" data-product-id="{{ item.product.pk }}" data-quantity="{{ item.quantity }}" data-stock="{{ item.product.stock }}" data-unit-price="{{ item.product.price|floatformat:0 }}" data-line-total="{{ item.line_total|floatformat:0 }}">
         <div class="drawer-emoji">
           {% if item.product.image %}
-            <img src="{% static item.product.image %}" alt="{{ item.product.name }}">
+            <img src="{% static item.product.image %}" alt="{{ item.product.name }}" loading="lazy" decoding="async">
           {% else %}
             {{ item.product.emoji }}
           {% endif %}

@@ -73,7 +73,7 @@
           <div class="alert-row">
             <span class="alert-emoji">
               {% if product.image %}
-                <img src="{% static product.image %}" alt="{{ product.name }}">
+                <img src="{% static product.image %}" alt="{{ product.name }}" loading="lazy" decoding="async">
               {% else %}
                 {{ product.emoji }}
               {% endif %}

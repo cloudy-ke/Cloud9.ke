@@ -2,9 +2,11 @@ from django.conf import settings
 from django.contrib.auth.signals import user_logged_in
 from django.core.validators import FileExtensionValidator
 from django.db import models
-from django.db.models.signals import post_save
+from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 from django.urls import reverse
+
+from .cache import invalidate_public_categories
 
 
 class Category(models.Model):
@@ -39,6 +41,20 @@ class Product(models.Model):
 
     class Meta:
         ordering = ['name']
+        indexes = [
+            models.Index(
+                fields=['is_active', 'name'],
+                name='product_active_name_idx',
+            ),
+            models.Index(
+                fields=['category', 'is_active', 'name'],
+                name='product_cat_active_name_idx',
+            ),
+            models.Index(
+                fields=['is_active', 'stock'],
+                name='product_active_stock_idx',
+            ),
+        ]
 
     def __str__(self):
         return self.name
@@ -69,6 +85,20 @@ class Order(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        indexes = [
+            models.Index(
+                fields=['user', '-created_at'],
+                name='order_user_created_idx',
+            ),
+            models.Index(
+                fields=['status', '-created_at'],
+                name='order_status_created_idx',
+            ),
+            models.Index(
+                fields=['-created_at'],
+                name='order_created_idx',
+            ),
+        ]
 
     def __str__(self):
         return f'Order #{self.pk} — {self.user.username}'
@@ -151,6 +181,16 @@ class AccountDeletionRequest(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        indexes = [
+            models.Index(
+                fields=['status', '-created_at'],
+                name='deletion_status_created_idx',
+            ),
+            models.Index(
+                fields=['-created_at'],
+                name='deletion_created_idx',
+            ),
+        ]
 
     def __str__(self):
         return f'Deletion request for {self.username} ({self.get_status_display()})'
@@ -207,6 +247,13 @@ class Profile(models.Model):
 def ensure_user_profile(sender, instance, created, **kwargs):
     if created:
         Profile.objects.get_or_create(user=instance)
+
+
+@receiver([post_save, post_delete], sender=Category)
+@receiver([post_save, post_delete], sender=Product)
+def clear_public_categories_cache(sender, **kwargs):
+    """Category navigation is derived from active products, so refresh it."""
+    invalidate_public_categories()
 
 
 @receiver(user_logged_in)

@@ -1,7 +1,8 @@
 from django.contrib.sitemaps import Sitemap
 from django.urls import reverse
 
-from .models import Category, Product
+from .cache import get_public_categories
+from .models import Product
 
 
 class StaticViewSitemap(Sitemap):
@@ -37,9 +38,7 @@ class CategorySitemap(Sitemap):
     priority = 0.6
 
     def items(self):
-        return Category.objects.filter(
-            products__is_active=True
-        ).distinct()
+        return get_public_categories()
 
     def location(self, obj):
         return obj.get_absolute_url()

@@ -8,6 +8,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.utils.text import slugify
 
+from store.cache import invalidate_public_categories
 from store.models import Category, Product
 
 BASE_URL = 'https://cloudy-ke.github.io/cloud9/'
@@ -201,6 +202,7 @@ class Command(BaseCommand):
         hidden = 0
         if not options['keep_extra']:
             hidden = Product.objects.exclude(slug__in=imported_slugs).update(is_active=False)
+            invalidate_public_categories()
 
         self.stdout.write(self.style.SUCCESS(
             f'Imported {len(products)} products and {image_count} photos from Cloud9.ke. '

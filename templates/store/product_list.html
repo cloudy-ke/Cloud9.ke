@@ -70,7 +70,7 @@
           data-category="{{ product.category.name }}">
           <div class="card-art" data-url="{{ product.get_absolute_url }}" role="link" tabindex="0" aria-label="View {{ product.name }}">
             {% if product.image %}
-              <img src="{% static product.image %}" alt="{{ product.name }}" loading="lazy">
+              <img src="{% static product.image %}" alt="{{ product.name }}" loading="lazy" decoding="async">
             {% else %}
               <span class="art-emoji">{{ product.emoji }}</span>
             {% endif %}

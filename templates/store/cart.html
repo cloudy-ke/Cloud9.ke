@@ -21,10 +21,10 @@
         </thead>
         <tbody>
           {% for item in items %}
-            <tr>
+            <tr data-cart-row data-product-id="{{ item.product.pk }}" data-quantity="{{ item.quantity }}" data-stock="{{ item.product.stock }}" data-unit-price="{{ item.product.price }}" data-line-total="{{ item.line_total }}">
               <td>
                 {% if item.product.image %}
-                  <img class="table-thumb" src="{% static item.product.image %}" alt="{{ item.product.name }}">
+                  <img class="table-thumb" src="{% static item.product.image %}" alt="{{ item.product.name }}" loading="lazy" decoding="async">
                 {% else %}
                   <span class="table-thumb emoji">{{ item.product.emoji }}</span>
                 {% endif %}
@@ -42,9 +42,9 @@
                   <button type="submit" class="button secondary small">Update</button>
                 </form>
               </td>
-              <td class="num">KES {{ item.line_total }}</td>
+              <td class="num" data-line-total-cell>KES {{ item.line_total }}</td>
               <td class="num">
-                <form method="post" action="{% url 'remove_from_cart' item.product.pk %}">
+                <form method="post" action="{% url 'remove_from_cart' item.product.pk %}" data-cart-remove>
                   {% csrf_token %}
                   <button class="button danger small" type="submit">Remove</button>
                 </form>
@@ -56,7 +56,7 @@
     </div>
 
     <div class="panel summary">
-      <div class="total-row"><strong>Subtotal</strong><strong class="price">KES {{ total }}</strong></div>
+      <div class="total-row"><strong>Subtotal</strong><strong class="price" data-cart-subtotal>KES {{ total }}</strong></div>
       <p class="muted">Payment is arranged on WhatsApp after we confirm your order.</p>
       <div class="actions">
         <a class="button" href="{% url 'checkout' %}">Checkout</a>

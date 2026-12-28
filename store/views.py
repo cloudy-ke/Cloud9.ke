@@ -1,5 +1,5 @@
 import logging
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from functools import wraps
 from urllib.parse import quote, urlencode
 
@@ -10,7 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib.auth.views import LoginView, redirect_to_login
 from django.db import connection, transaction
-from django.db.models import Q, Sum
+from django.db.models import Count, Q, Sum
 from django.http import (
     Http404,
     HttpResponse,
@@ -24,6 +24,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_POST
 
+from .cache import get_public_categories
 from .cart import get_cart, save_cart
 from .forms import (
     CheckoutForm,
@@ -175,10 +176,9 @@ def category_view(request, slug):
 def _render_product_list(request, category=None):
     products = Product.objects.filter(is_active=True).select_related('category')
     # Only show categories that can actually fill a shelf (Hick's law and
-    # avoids thin, empty category pages in navigation).
-    categories = Category.objects.filter(
-        products__is_active=True
-    ).distinct()
+    # avoids thin, empty category pages in navigation). Cached until a
+    # Category or Product is saved/deleted.
+    categories = get_public_categories()
 
     if category is not None:
         products = products.filter(category=category)
@@ -209,7 +209,9 @@ def _render_product_list(request, category=None):
 
 @age_verified
 def product_detail(request, slug):
-    product = get_object_or_404(Product, slug=slug, is_active=True)
+    product = get_object_or_404(
+        Product.objects.select_related('category'), slug=slug, is_active=True
+    )
     related = Product.objects.filter(
         is_active=True, category=product.category
     ).exclude(pk=product.pk).order_by('?')[:4]
@@ -328,7 +330,11 @@ def update_cart_item(request, product_id):
 
 def _cart_items(session):
     cart = get_cart(session)
-    products = {str(p.pk): p for p in Product.objects.filter(pk__in=[int(k) for k in cart], is_active=True)}
+    product_ids = [int(key) for key in cart if str(key).isdigit()]
+    products = {
+        str(product.pk): product
+        for product in Product.objects.filter(pk__in=product_ids, is_active=True)
+    }
     items = []
     total = 0
     for key, quantity in cart.items():
@@ -399,16 +405,25 @@ def checkout(request):
         form = CheckoutForm(request.POST)
         if form.is_valid():
             with transaction.atomic():
-                locked_products = {}
+                # Lock every cart product in one ordered query so concurrent
+                # checkouts cannot oversell or deadlock each other.
+                product_ids = sorted(item['product'].pk for item in items)
+                locked_products = {
+                    product.pk: product
+                    for product in Product.objects.select_for_update()
+                    .filter(pk__in=product_ids)
+                    .order_by('pk')
+                }
                 for item in items:
-                    current = Product.objects.select_for_update().get(pk=item['product'].pk)
-                    if current.stock < item['quantity']:
+                    current = locked_products.get(item['product'].pk)
+                    if current is None or current.stock < item['quantity']:
+                        available = current.stock if current else 0
+                        name = current.name if current else item['product'].name
                         messages.error(
                             request,
-                            f'Only {current.stock} of {current.name} are left. Please update your cart.',
+                            f'Only {available} of {name} are left. Please update your cart.',
                         )
                         return redirect('cart')
-                    locked_products[current.pk] = current
 
                 order = Order.objects.create(
                     user=request.user,
@@ -417,19 +432,22 @@ def checkout(request):
                     shipping_address=form.cleaned_data['shipping_address'],
                     notes=form.cleaned_data['notes'],
                 )
-                for item in items:
-                    product = item['product']
-                    OrderItem.objects.create(
+                OrderItem.objects.bulk_create([
+                    OrderItem(
                         order=order,
-                        product=product,
-                        name=product.name,
-                        price=product.price,
+                        product=item['product'],
+                        name=item['product'].name,
+                        price=item['product'].price,
                         quantity=item['quantity'],
                     )
-                    current = locked_products[product.pk]
-                    Product.objects.filter(pk=product.pk).update(
-                        stock=current.stock - item['quantity']
-                    )
+                    for item in items
+                ])
+                for item in items:
+                    current = locked_products[item['product'].pk]
+                    current.stock -= item['quantity']
+                Product.objects.bulk_update(
+                    list(locked_products.values()), ['stock']
+                )
 
             # Send the owner alert only after the order is safely committed.
             transaction.on_commit(lambda: notify_new_order(order))
@@ -452,7 +470,9 @@ def checkout(request):
 @login_required
 @age_verified
 def whatsapp_checkout(request, pk):
-    order = get_object_or_404(Order, pk=pk)
+    order = get_object_or_404(
+        Order.objects.select_related('user').prefetch_related('items'), pk=pk
+    )
     if order.user_id != request.user.pk and not request.user.is_staff:
         return HttpResponseForbidden('You do not have access to this order.')
     whatsapp_url, whatsapp_message = build_order_whatsapp(order)
@@ -474,7 +494,9 @@ def order_list(request):
 @login_required
 @age_verified
 def order_detail(request, pk):
-    order = get_object_or_404(Order, pk=pk)
+    order = get_object_or_404(
+        Order.objects.select_related('user').prefetch_related('items'), pk=pk
+    )
     if order.user_id != request.user.pk and not request.user.is_staff:
         return HttpResponseForbidden('You do not have access to this order.')
     whatsapp_url, whatsapp_message = build_order_whatsapp(order)
@@ -667,19 +689,35 @@ def logout_view(request):
 
 @staff_required
 def admin_dashboard(request):
-    orders = Order.objects.all().prefetch_related('items', 'user')[:60]
-    products = Product.objects.select_related('category').order_by('stock', 'name')
-    low_stock = products.filter(is_active=True, stock__lte=5)
+    orders = (
+        Order.objects.select_related('user').prefetch_related('items')[:60]
+    )
+    products = list(
+        Product.objects.select_related('category').order_by('stock', 'name')
+    )
+    low_stock = [
+        product for product in products
+        if product.is_active and product.stock <= 5
+    ]
     is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'
 
-    revenue = Order.objects.exclude(status=Order.Status.CANCELLED).aggregate(
-        total=Sum('total')
-    )['total'] or 0
+    totals = Order.objects.aggregate(
+        total_orders=Count('id'),
+        revenue=Sum('total', filter=~Q(status=Order.Status.CANCELLED)),
+        pending=Count(
+            'id', filter=Q(status=Order.Status.PENDING)
+        ),
+    )
+    revenue = totals['revenue'] or 0
+    total_orders = totals['total_orders'] or 1
 
+    status_counts = {
+        row['status']: row['count']
+        for row in Order.objects.values('status').annotate(count=Count('id'))
+    }
     status_breakdown = []
-    total_orders = Order.objects.count() or 1
     for value, label in Order.Status.choices:
-        count = Order.objects.filter(status=value).count()
+        count = status_counts.get(value, 0)
         status_breakdown.append({
             'value': value,
             'label': label,
@@ -688,15 +726,31 @@ def admin_dashboard(request):
         })
 
     today = timezone.localdate()
-    chart = []
+    tz = timezone.get_current_timezone()
+    chart_days = []
+    day_filters = {}
     for offset in range(6, -1, -1):
         day = today - timedelta(days=offset)
-        count = Order.objects.filter(created_at__date=day).count()
-        chart.append({
+        start = timezone.make_aware(
+            datetime.combine(day, time.min), tz
+        )
+        end = timezone.make_aware(
+            datetime.combine(day + timedelta(days=1), time.min), tz
+        )
+        key = f'day_{offset}'
+        day_filters[key] = Count(
+            'id', filter=Q(created_at__gte=start, created_at__lt=end)
+        )
+        chart_days.append((day, key))
+    day_counts = Order.objects.aggregate(**day_filters)
+    chart = [
+        {
             'label': day.strftime('%a'),
             'date': day.strftime('%d %b'),
-            'count': count,
-        })
+            'count': day_counts.get(key, 0),
+        }
+        for day, key in chart_days
+    ]
     peak = max((day['count'] for day in chart), default=0) or 1
     for day in chart:
         day['height'] = max(8, round(day['count'] / peak * 100))
@@ -705,15 +759,18 @@ def admin_dashboard(request):
         qty=Sum('quantity')
     ).order_by('-qty')[:5]
 
-    stats = {
-        'orders': Order.objects.count(),
-        'revenue': revenue,
-        'pending': Order.objects.filter(status=Order.Status.PENDING).count(),
-        'products': Product.objects.filter(is_active=True).count(),
-        'low_stock': low_stock.count(),
-        'deletion_requests': AccountDeletionRequest.objects.filter(
+    pending_deletions = list(
+        AccountDeletionRequest.objects.filter(
             status=AccountDeletionRequest.Status.PENDING
-        ).count(),
+        ).select_related('user')
+    )
+    stats = {
+        'orders': totals['total_orders'],
+        'revenue': revenue,
+        'pending': totals['pending'],
+        'products': sum(1 for product in products if product.is_active),
+        'low_stock': len(low_stock),
+        'deletion_requests': len(pending_deletions),
     }
 
     context = {
@@ -726,9 +783,7 @@ def admin_dashboard(request):
         'chart': chart,
         'top_products': top_products,
         'order_alerts_configured': whatsapp_alerts_configured(),
-        'deletion_requests': AccountDeletionRequest.objects.filter(
-            status=AccountDeletionRequest.Status.PENDING
-        ).select_related('user'),
+        'deletion_requests': pending_deletions,
         'recent_deletion_requests': AccountDeletionRequest.objects.exclude(
             status=AccountDeletionRequest.Status.PENDING
         ).select_related('user', 'reviewed_by')[:10],

@@ -24,6 +24,7 @@
   } catch (error) { /* sessionStorage unavailable */ }
 
   document.addEventListener('submit', (event) => {
+    if (event.defaultPrevented) return;
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
     if (form.method && form.method.toLowerCase() !== 'post') return;
@@ -117,6 +118,53 @@
     });
   }
 
+  function currentCartCount() {
+    const badge = $('.badge');
+    return badge ? Number(badge.textContent) || 0 : 0;
+  }
+
+  function adjustBadges(delta) {
+    if (!delta) return;
+    updateBadges(Math.max(0, currentCartCount() + delta));
+  }
+
+  function restoreDrawerItem(item, parent, nextSibling) {
+    if (!item || !parent) return;
+    if (nextSibling && nextSibling.parentNode === parent) {
+      parent.insertBefore(item, nextSibling);
+    } else {
+      parent.appendChild(item);
+    }
+  }
+
+  function recalcDrawerSubtotal() {
+    const subtotal = $('.drawer-foot .price');
+    if (!subtotal) return;
+    const total = $$('.drawer-item').reduce(
+      (sum, item) => sum + (Number(item.dataset.lineTotal) || 0), 0
+    );
+    subtotal.textContent = `KES ${Math.round(total)}`;
+  }
+
+  function setDrawerItemQuantity(item, quantity) {
+    const qty = Math.max(0, Number(quantity) || 0);
+    const unit = Number(item.dataset.unitPrice) || 0;
+    const line = Math.round(unit * qty);
+    item.dataset.quantity = String(qty);
+    item.dataset.lineTotal = String(line);
+    const qtyLabel = $('.drawer-qty strong', item);
+    if (qtyLabel) qtyLabel.textContent = String(qty);
+    const meta = $('.meta', item);
+    if (meta) meta.textContent = `KES ${unit} × ${qty} · KES ${line}`;
+  }
+
+  function lockItemControls(item, locked) {
+    if (!item) return;
+    $$('[data-update-url], [data-remove-url]', item).forEach((control) => {
+      control.disabled = locked;
+    });
+  }
+
   // Keep background content still while the bag drawer or photo viewer is open.
   function syncScrollLock() {
     const drawerOpen = drawer?.classList.contains('open');
@@ -173,15 +221,17 @@
     const url = button.dataset.addUrl;
     if (!url) return;
     const originalLabel = button.innerHTML;
+    // Optimistically bump the badge; the server response is authoritative.
     button.disabled = true;
     button.textContent = 'Adding…';
+    adjustBadges(1);
     try {
       const data = await post(url, { quantity: 1 });
       updateBadges(data.cart_count);
-      refreshCartPanel();
       toast(data.message || 'Added to your bag ✨');
       openDrawer();
     } catch (error) {
+      adjustBadges(-1);
       toast('Could not add that item. Please try again.');
     } finally {
       button.innerHTML = originalLabel;
@@ -192,15 +242,27 @@
   async function handleRemove(button) {
     const url = button.dataset.removeUrl;
     if (!url) return;
+    const item = button.closest('.drawer-item');
+    const quantity = Math.max(1, Number(item?.dataset.quantity) || 1);
+    const parent = item?.parentNode || null;
+    const nextSibling = item?.nextSibling || null;
     button.disabled = true;
+    // Remove the row and update totals right away, then reconcile with server.
+    if (item) item.remove();
+    recalcDrawerSubtotal();
+    adjustBadges(-quantity);
     try {
       const data = await post(url);
       updateBadges(data.cart_count);
-      refreshCartPanel();
+      if (!$('.drawer-item')) refreshCartPanel();
+      else recalcDrawerSubtotal();
       toast('Removed from your bag');
     } catch (error) {
-      toast('Could not remove that item.');
+      restoreDrawerItem(item, parent, nextSibling);
       button.disabled = false;
+      recalcDrawerSubtotal();
+      adjustBadges(quantity);
+      toast('Could not remove that item.');
     }
   }
 
@@ -210,16 +272,62 @@
     const data = {};
     if (button.dataset.quantity) data.quantity = button.dataset.quantity;
     else if (button.dataset.delta) data.delta = button.dataset.delta;
-    button.disabled = true;
+
+    const item = button.closest('.drawer-item');
+    const delta = Number(button.dataset.delta || 0);
+    const previousQuantity = Math.max(0, Number(item?.dataset.quantity) || 0);
+    const stock = Number(item?.dataset.stock) || 9999;
+    let optimisticQuantity = previousQuantity;
+    if (item) {
+      if (data.quantity) {
+        optimisticQuantity = Math.max(0, Math.min(stock, Number(data.quantity) || 0));
+      } else {
+        optimisticQuantity = Math.max(0, Math.min(stock, previousQuantity + delta));
+      }
+    }
+    const parent = item?.parentNode || null;
+    const nextSibling = item?.nextSibling || null;
+    const removedOptimistically = Boolean(item && optimisticQuantity < 1);
+    lockItemControls(item, true);
+    if (item) {
+      if (removedOptimistically) item.remove();
+      else setDrawerItemQuantity(item, optimisticQuantity);
+      recalcDrawerSubtotal();
+      adjustBadges(optimisticQuantity - previousQuantity);
+    }
     try {
       const result = await post(url, data);
       updateBadges(result.cart_count);
-      refreshCartPanel();
+      if (result.ok === false) {
+        refreshCartPanel();
+        toast(result.message || 'That item is no longer in your bag.');
+        return;
+      }
+      if (item) {
+        const serverQuantity = Number(result.quantity) || 0;
+        if (serverQuantity < 1) {
+          if (item.parentNode) item.remove();
+          recalcDrawerSubtotal();
+          if (!$('.drawer-item')) refreshCartPanel();
+        } else {
+          restoreDrawerItem(item, parent, nextSibling);
+          setDrawerItemQuantity(item, serverQuantity);
+          lockItemControls(item, false);
+          recalcDrawerSubtotal();
+        }
+      } else {
+        refreshCartPanel();
+      }
       toast(result.message || 'Bag updated');
     } catch (error) {
+      if (item) {
+        restoreDrawerItem(item, parent, nextSibling);
+        setDrawerItemQuantity(item, previousQuantity);
+        lockItemControls(item, false);
+        recalcDrawerSubtotal();
+      }
+      adjustBadges(previousQuantity - optimisticQuantity);
       toast('Could not update your bag.');
-    } finally {
-      button.disabled = false;
     }
   }
 
@@ -242,6 +350,120 @@
   }
 
   bindDynamicButtons(document);
+
+  // Cart page: apply quantity/remove changes immediately, then reconcile.
+  function setCartRowQuantity(row, quantity) {
+    const qty = Math.max(0, Number(quantity) || 0);
+    const unitCents = Math.round((Number(row.dataset.unitPrice) || 0) * 100);
+    const lineCents = unitCents * qty;
+    row.dataset.quantity = String(qty);
+    row.dataset.lineTotal = (lineCents / 100).toFixed(2);
+    const input = $('input[name="quantity"]', row);
+    if (input) input.value = qty;
+    const lineCell = $('[data-line-total-cell]', row);
+    if (lineCell) lineCell.textContent = `KES ${(lineCents / 100).toFixed(2)}`;
+  }
+
+  function recalcCartSubtotal() {
+    const subtotal = $('[data-cart-subtotal]');
+    if (!subtotal) return;
+    const cents = $$('[data-cart-row]').reduce(
+      (sum, row) => sum + Math.round((Number(row.dataset.lineTotal) || 0) * 100), 0
+    );
+    subtotal.textContent = `KES ${(cents / 100).toFixed(2)}`;
+  }
+
+  $$('.cart-qty-form').forEach((form) => {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (form.dataset.busy) return;
+      const row = form.closest('[data-cart-row]');
+      const input = $('input[name="quantity"]', form);
+      if (!row || !input) return;
+      const maxQty = Math.max(1, Number(input.max) || 9999);
+      const nextQty = Math.max(1, Math.min(maxQty, Number(input.value) || 1));
+      const previousQty = Math.max(1, Number(row.dataset.quantity) || 1);
+      if (nextQty === previousQty) {
+        input.value = nextQty;
+        return;
+      }
+      const controls = $$('button, input', form);
+      form.dataset.busy = '1';
+      controls.forEach((control) => { control.disabled = true; });
+      setCartRowQuantity(row, nextQty);
+      recalcCartSubtotal();
+      adjustBadges(nextQty - previousQty);
+      try {
+        const result = await post(form.action, { quantity: nextQty });
+        if (result.ok === false) {
+          toast(result.message || 'That item is no longer in your bag.');
+          window.location.reload();
+          return;
+        }
+        updateBadges(result.cart_count);
+        const serverQty = Number(result.quantity) || 0;
+        if (serverQty < 1) {
+          row.remove();
+          recalcCartSubtotal();
+          if (!$('[data-cart-row]')) {
+            window.location.reload();
+            return;
+          }
+        } else {
+          setCartRowQuantity(row, serverQty);
+          recalcCartSubtotal();
+        }
+        controls.forEach((control) => { control.disabled = false; });
+        delete form.dataset.busy;
+        toast(result.message || 'Bag updated');
+      } catch (error) {
+        setCartRowQuantity(row, previousQty);
+        recalcCartSubtotal();
+        adjustBadges(previousQty - nextQty);
+        controls.forEach((control) => { control.disabled = false; });
+        delete form.dataset.busy;
+        toast('Could not update your bag.');
+      }
+    });
+  });
+
+  $$('form[data-cart-remove]').forEach((form) => {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (form.dataset.busy) return;
+      const row = form.closest('[data-cart-row]');
+      if (!row) return;
+      const quantity = Math.max(1, Number(row.dataset.quantity) || 1);
+      const parent = row.parentNode;
+      const nextSibling = row.nextSibling;
+      const button = $('button[type="submit"]', form);
+      form.dataset.busy = '1';
+      if (button) button.disabled = true;
+      row.remove();
+      recalcCartSubtotal();
+      adjustBadges(-quantity);
+      try {
+        const data = await post(form.action);
+        updateBadges(data.cart_count);
+        if (!$('[data-cart-row]')) {
+          window.location.reload();
+          return;
+        }
+        toast('Removed from your bag');
+      } catch (error) {
+        if (nextSibling && nextSibling.parentNode === parent) {
+          parent.insertBefore(row, nextSibling);
+        } else {
+          parent.appendChild(row);
+        }
+        if (button) button.disabled = false;
+        delete form.dataset.busy;
+        recalcCartSubtotal();
+        adjustBadges(quantity);
+        toast('Could not remove that item.');
+      }
+    });
+  });
 
   let saved = new Set();
   try { saved = new Set(JSON.parse(localStorage.getItem(SAVED_KEY) || '[]')); } catch (error) { saved = new Set(); }
@@ -521,6 +743,8 @@
             const img = document.createElement('img');
             img.src = item.image;
             img.alt = '';
+            img.loading = 'lazy';
+            img.decoding = 'async';
             thumb.appendChild(img);
           } else {
             thumb.textContent = '🛍️';
